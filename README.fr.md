@@ -12,14 +12,15 @@ Un projet personnel pour rendre un PC sous Windows 11 beau, léger, sûr et prê
 
 Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 
-## Les quatre parties
+## Les cinq parties
 
 État au 1er janvier 2027.
 
 | Partie | Ce que c'est | Ce qui marche | Ce qui manque ou n'est pas essayé |
 |---|---|---|---|
 | [Maquette de l'interface](bureau/) | Une seule page HTML : verre liquide en WebGL2, 11 fonds animés doucement, des gadgets, un panneau de réglages appelé « Atelier » | 56 essais automatiques réussis dans Chromium. Affichage vérifié dans WebKitGTK | Pas essayée sur un vrai iPhone. La musique, les mesures et les machines virtuelles sont simulées |
-| [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 400 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique | Pas essayé sur un PC avec carte graphique, en 4K ou avec plusieurs écrans |
+| [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 700 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique. Lit aussi tes vidéos et tes images | Pas essayé sur un PC avec carte graphique, en 4K ou avec plusieurs écrans |
+| [Animer une image](animateur/) | Une page web qui anime une image fixe : ciel, feuilles, eau, lumières, brume, pluie, pétales, neige | Trouve le ciel et les lumières, se corrige au pinceau, enregistre un .jpg normal que le moteur sait animer. Essayé dans Chromium | Pas essayé sur un vrai téléphone |
 | [Gadget musique](gadgets/cyberos-musique/) | Une extension pour [DeskGlaze](https://github.com/perfree/deskglaze) : ce que joue Windows, la barre d'avance, les commandes, les paroles | Montre le morceau en cours et ses paroles dans DeskGlaze 0.3.1 sur Windows 11 25H2, avec un lecteur d'essai | Pas essayée avec Spotify ou un navigateur qui joue. Boutons et déplacement pas essayés sur un vrai Windows |
 | [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches et les réglages | Les deux niveaux appliqués sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après | Le gain est en cours de mesure sur un Windows 11 complet. Rien n'a été appliqué sur un PC utilisé tous les jours |
 
@@ -37,8 +38,29 @@ Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 ### Le moteur des fonds
 
 - Un fond par écran.
-- 10, 15 ou 30 images par seconde.
+- 10, 15 ou 30 images par seconde pour les fonds dessinés, 15 ou 30 pour les vidéos.
 - Il se met en pause en plein écran, quand le bureau est caché, quand la session est verrouillée, et après 2 minutes sans souris ni clavier.
+
+### Tes propres fonds
+
+Clique sur l'icône du moteur, près de l'horloge, puis **Fond de l'écran > Ajouter un fond…**. Tu peux choisir :
+
+- une vidéo `.mp4` : elle tourne en boucle, sans le son, et la puce vidéo de la carte graphique la lit ;
+- une image `.jpg` ou `.png` : elle est dessinée une seule fois ;
+- une image animée, faite avec l'outil ci-dessous.
+
+Les fichiers sont copiés dans le dossier `mes-fonds`, à côté du programme.
+
+### Animer une image
+
+Ouvre [`animateur/index.html`](animateur/) dans un navigateur, ou choisis **Animer une image** dans le menu du moteur. Rien n'est envoyé sur internet.
+
+<img src="docs/animer.webp" width="720" alt="L'outil : l'image animée à gauche, et à droite ce qui tombe, ce qui bouge, le pinceau et l'ambiance">
+
+1. Pose une image. L'outil trouve le ciel et les lumières.
+2. Peins ce qui doit bouger aussi : feuilles et cheveux, eau, brume.
+3. Ajoute de la pluie, des pétales, de la neige, des lucioles ou des braises.
+4. Enregistre. Tu obtiens un `.jpg` normal, avec l'animation rangée dedans : il s'ouvre partout, et le moteur l'anime.
 
 ### Essais sur un vrai Windows
 

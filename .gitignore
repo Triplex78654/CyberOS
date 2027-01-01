@@ -6,3 +6,5 @@ moteur/journal.txt
 moteur/mesures.txt
 moteur/reglages.txt
 __pycache__/
+moteur/animateur/
+moteur/mes-fonds/

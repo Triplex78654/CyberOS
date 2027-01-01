@@ -27,6 +27,15 @@ public static class Ecran {
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr f, uint m, IntPtr w, IntPtr l);
   // Ferme un message de Windows posé par-dessus le bureau : « réduire toutes les fenêtres » ne touche pas aux messages
   public static int Fermer(string titre) { int n = 0; var t = new StringBuilder(256); EnumWindows((f, p) => { if (IsWindowVisible(f)) { GetWindowText(f, t, 256); if (t.ToString() == titre) { PostMessage(f, 0x10, IntPtr.Zero, IntPtr.Zero); n++; } } return true; }, IntPtr.Zero); return n; }
+  // Le menu du moteur, sans souris ni fenêtre active : le clic sur l'icône, puis les touches, envoyés comme Windows les envoie
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr f, uint m, IntPtr w, string l);
+  static IntPtr Moteur() { return FindWindow("CYBEROS Fond base", null); }
+  public static bool Menu() { return PostMessage(Moteur(), 0x8001, IntPtr.Zero, (IntPtr)0x205); }
+  public static void Touche(int k) { PostMessage(Moteur(), 0x100, (IntPtr)k, (IntPtr)1); PostMessage(Moteur(), 0x101, (IntPtr)k, (IntPtr)unchecked((int)0xC0000001)); }
+  // La fenêtre de Windows pour choisir un fichier : on y écrit le chemin et on valide
+  public static string Choisir(string titre, string chemin) { var d = FindWindow("#32770", titre); if (d == IntPtr.Zero) return "fenêtre absente"; var champ = IntPtr.Zero; var c = new StringBuilder(256);
+    EnumChildWindows(d, (g, q) => { GetClassName(g, c, 256); if (champ == IntPtr.Zero && c.ToString() == "Edit" && IsWindowVisible(g)) champ = g; return true; }, IntPtr.Zero);
+    if (champ == IntPtr.Zero) return "champ absent"; SendMessage(champ, 0xC, IntPtr.Zero, chemin); PostMessage(d, 0x111, (IntPtr)1, IntPtr.Zero); return "choisi"; }
   // Les grandes fenêtres visibles, pour savoir ce qui cache le bureau
   public static string Fenetres() { var s = new StringBuilder(); var t = new StringBuilder(256); var c = new StringBuilder(256);
     EnumWindows((f, p) => { RECT r; int cache; if (IsWindowVisible(f) && GetWindowRect(f, out r) && r.d - r.g > 200 && r.b - r.h > 100 && (DwmGetWindowAttribute(f, 14, out cache, 4) != 0 || cache == 0)) { GetWindowText(f, t, 256); GetClassName(f, c, 256); s.Append("[" + c + "] " + t + " " + (r.d - r.g) + "x" + (r.b - r.h) + " ; "); } return true; }, IntPtr.Zero); return s.ToString(); }
@@ -60,14 +69,15 @@ function Ouvrir-Bureau {
   $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'DisablePrivacyExperience' 1 -Type DWord
   Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 6; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
 }
-function Degager {
-  foreach ($t in 'Performance Options', 'Options de performances', 'System Properties', 'Propriétés système') { if ([Ecran]::Fermer($t)) { Dire "message de Windows fermé : $t"; Start-Sleep 2 } }
+function Degager([int]$calme = 1) {
+  # fermer un message peut en ouvrir un autre : on recommence jusqu'à ce que le bureau reste libre
+  $libre = 0; foreach ($i in 1..12) { $n = 0; foreach ($t in 'Performance Options', 'Options de performances', 'System Properties', 'Propriétés système') { if ([Ecran]::Fermer($t)) { Dire "message de Windows fermé : $t"; $n++ } }; if ($n) { $libre = 0; Start-Sleep 2 } else { if (++$libre -ge $calme) { break }; Start-Sleep 2 } }
   try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" }
 }
 # Le texte visible sur une capture, et la carte de ce qui diffère entre deux captures : pour comprendre un essai raté sans voir l'image
 function Lire($nom) { @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\lire_ecran.ps1" -Image "$Sortie\$nom.jpg" 2>&1 | ForEach-Object { "$_" }) -join ' | ' }
 function Carte($a, $b, [int]$seuil = 30) {
-  $x, $y = $a, $b | ForEach-Object { $i = [System.Drawing.Image]::FromFile("$Sortie/$_.jpg"); $m = New-Object System.Drawing.Bitmap $i, 480, 270; $i.Dispose(); $m }
+  $x, $y = $a, $b | ForEach-Object { $c = if (Test-Path $_) { (Resolve-Path $_).Path } else { "$Sortie/$_.jpg" }; $i = [System.Drawing.Image]::FromFile($c); $m = New-Object System.Drawing.Bitmap $i, 480, 270; $i.Dispose(); $m }
   foreach ($v in 0..14) { Dire ('    ' + (-join (0..47 | ForEach-Object { $p = $x.GetPixel(10 * $_ + 5, 18 * $v + 9); $q = $y.GetPixel(10 * $_ + 5, 18 * $v + 9); if ([math]::Abs($p.R - $q.R) + [math]::Abs($p.G - $q.G) + [math]::Abs($p.B - $q.B) -gt $seuil) { '#' } else { '.' } }))) }
   $x.Dispose(); $y.Dispose()
 }

@@ -12,14 +12,15 @@ A personal project to make a Windows 11 PC look good, stay light, stay safe and 
 
 This preview shows the mockup in a browser, not a Windows desktop. The interface is in French.
 
-## The four parts
+## The five parts
 
 State on 1 January 2027.
 
 | Part | What it is | Works | Not done or not tried |
 |---|---|---|---|
 | [Interface mockup](bureau/) | One HTML page: liquid glass in WebGL2, 11 slowly animated wallpapers, widgets, a settings panel called "Atelier" | 56 automated checks passed in Chromium. Display checked in WebKitGTK | Not tried on a real iPhone. Music, system readings and virtual machines are simulated |
-| [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 400 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card | Not tried on a PC with a graphics card, in 4K or with several screens |
+| [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 700 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card. Also plays your own videos and pictures | Not tried on a PC with a graphics card, in 4K or with several screens |
+| [Animate a picture](animateur/) | A web page that animates a still picture: sky, leaves, water, lights, mist, rain, petals, snow | Finds the sky and the lights, lets you correct them with a brush, saves an ordinary .jpg that the engine can animate. Tried in Chromium | Not tried on a real phone |
 | [Music widget](gadgets/cyberos-musique/) | An extension for [DeskGlaze](https://github.com/perfree/deskglaze): what Windows is playing, progress bar, controls, lyrics | Shows the current song and its lyrics inside DeskGlaze 0.3.1 on Windows 11 25H2, with a test player | Not tried with Spotify or a browser playing. Buttons and dragging not tried on a real Windows |
 | [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks and settings | Both levels applied on a throwaway Windows 11 25H2. Security settings were the same before and after | The gain is being measured on a full Windows 11. Nothing has been applied to a PC in daily use |
 
@@ -37,8 +38,29 @@ State on 1 January 2027.
 ### The wallpaper engine
 
 - One wallpaper per screen.
-- 10, 15 or 30 frames per second.
+- 10, 15 or 30 frames per second for drawn wallpapers, 15 or 30 for videos.
 - Pauses on full screen, when the desktop is hidden, when the session is locked, and after 2 minutes without mouse or keyboard input.
+
+### Your own wallpapers
+
+Click the engine's icon near the clock, then **Fond de l'écran > Ajouter un fond…** (add a wallpaper). You can pick:
+
+- an `.mp4` video: it loops without sound, and the graphics card's video chip decodes it;
+- a `.jpg` or `.png` picture: it is drawn only once;
+- an animated picture, made with the tool below.
+
+Files are copied to the `mes-fonds` folder next to the program.
+
+### Animate a picture
+
+Open [`animateur/index.html`](animateur/) in a browser, or choose **Animer une image** in the engine's menu. Nothing is sent over the internet. The page is in French.
+
+<img src="docs/animer.webp" width="720" alt="The tool: the animated picture on the left, and on the right what falls, what moves, the brush and the mood">
+
+1. Drop a picture. The tool finds the sky and the lights.
+2. Paint what else should move: leaves and hair, water, mist.
+3. Add rain, petals, snow, fireflies or embers.
+4. Save. You get an ordinary `.jpg` with the animation stored inside: it opens everywhere, and the engine animates it.
 
 ### Tests on a real Windows
 

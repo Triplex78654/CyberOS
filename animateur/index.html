@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Animer une image</title>
+<meta name="description" content="Anime une image fixe : ciel, feuilles, eau, lumières, brume, pluie, pétales, neige.">
+<style>
+:root{color-scheme:dark;--encre:#f3effb;--doux:#bdb2d6;--fond:#0b0714;--carte:#171026;--bord:#ffffff1f;--vif:#b99cff;--plein:#8544f5}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--fond);color:var(--encre);display:grid;grid-template-columns:minmax(0,1fr) 380px;overflow:hidden}
+.vue{position:relative;display:grid;place-items:center;min-width:0;padding:20px;background:radial-gradient(90% 80% at 50% 30%,#1d1333,#0b0714)}
+canvas{display:block;max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 20px 60px #0009;touch-action:none}
+canvas[hidden]{display:none}
+.depot{position:absolute;inset:20px;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;border:2px dashed #ffffff33;border-radius:18px;padding:24px}
+.depot[hidden]{display:none}
+.depot h1{font-size:30px;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
+.depot p{color:var(--doux);max-width:46ch}
+body.survol .depot,body.survol .vue{border-color:var(--vif)}
+#rond{position:fixed;left:0;top:0;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #0008;pointer-events:none;display:none;z-index:3}
+aside{background:var(--carte);border-left:1px solid var(--bord);overflow:auto;padding:20px 20px 28px;display:flex;flex-direction:column;gap:22px;scrollbar-width:thin}
+aside.attente section:not(.ouvre){opacity:.35;pointer-events:none}
+h2{font-size:16px;font-weight:650;margin-bottom:10px}
+button,select,input[type=text]{font:inherit;color:inherit}
+button{min-height:40px;padding:8px 14px;border-radius:12px;border:1px solid var(--bord);background:#ffffff12;cursor:pointer}
+button:hover{background:#ffffff20}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #5ce1f2;outline-offset:2px}
+.fort{background:var(--plein);border-color:transparent;color:#fff;font-weight:600}
+.fort:hover{background:#7538dd}
+.rang{display:flex;gap:8px;flex-wrap:wrap}
+.rang>button{flex:1 1 auto}
+[aria-pressed=true]{background:#b99cff38;border-color:var(--vif)}
+.zone{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px;align-items:center;margin-bottom:6px}
+.zone>button{display:flex;align-items:center;gap:10px;text-align:left;width:100%}
+.zone i{width:14px;height:14px;border-radius:50%;flex:none;background:var(--c)}
+input[type=range]{width:100%;accent-color:var(--vif);height:28px}
+label.trait{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:10px;min-height:36px}
+.case{display:flex;align-items:center;gap:10px;min-height:36px}
+.case input{width:18px;height:18px;accent-color:var(--vif)}
+input[type=text]{width:100%;min-height:40px;border-radius:12px;border:1px solid var(--bord);background:#0006;padding:8px 12px}
+input[type=color]{width:64px;height:34px;border:1px solid var(--bord);border-radius:10px;background:none;padding:3px}
+.exemple{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.exemple[hidden]{display:none}
+.exemple button{flex:1 1 84px;padding:4px 4px 8px;font-size:13.5px;min-height:0}
+.exemple img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;margin-bottom:6px}
+.aide{color:var(--doux);font-size:13.5px;margin-top:8px}
+#dit{min-height:1.4em}
+@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:46vh minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--bord)}.vue{padding:12px}.depot{inset:12px}.depot h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="vue">
+  <canvas id="c" hidden></canvas>
+  <div class="depot" id="depot"><h1>Pose ton image ici</h1><p>Un fond d’écran, un dessin, une photo. L’outil trouve le ciel et les lumières, puis tu ajustes au pinceau. Rien n’est envoyé sur internet.</p><button class="fort" id="ouvrir1">Ouvrir une image</button></div>
+  <div id="rond"></div>
+</div>
+<aside class="attente" id="panneau">
+  <section class="ouvre"><div class="rang"><button id="ouvrir2">Ouvrir une image</button><button id="auto">Animer tout seul</button></div><input type="file" id="fichier" accept="image/*" hidden><p class="aide" id="dit" role="status"></p><div class="exemple" id="exemples" hidden></div></section>
+  <section><h2>Ce qui tombe ou flotte</h2><div class="rang" id="grains"></div><label class="trait" style="margin-top:8px">Quantité<input type="range" id="qte" min="5" max="100" value="45"></label></section>
+  <section><h2>Ce qui bouge dans l’image</h2><div id="zones"></div><p class="aide" id="astuce">Choisis une ligne, puis peins sur l’image.</p></section>
+  <section><h2>Pinceau</h2><div class="rang"><button id="plus" aria-pressed="true">Ajouter</button><button id="moins" aria-pressed="false">Enlever</button><button id="defaire">Annuler</button></div><label class="trait" style="margin-top:8px">Taille<input type="range" id="taille" min="2" max="40" value="12"></label><div class="rang"><button id="vider">Vider cette zone</button></div></section>
+  <section><h2>Ambiance</h2><label class="trait">Direction du ciel<select id="sens" style="min-height:40px;border-radius:12px;border:1px solid var(--bord);background:#0006;padding:6px 10px"><option value="0">Vers la droite</option><option value="3.1416">Vers la gauche</option><option value="1.5708">Vers le bas</option><option value="-1.5708">Vers le haut</option></select></label><label class="trait">Léger zoom<input type="range" id="souffle" min="0" max="100" value="0"></label><label class="trait">Couleur de brume<input type="color" id="brumec" value="#8a7fb0"></label><label class="case"><input type="checkbox" id="filante">Étoile filante de temps en temps</label></section>
+  <section><h2>Enregistrer</h2><input type="text" id="nom" maxlength="40" aria-label="Nom du fond" placeholder="Nom du fond"><div class="rang" style="margin-top:10px"><button class="fort" id="garder">Enregistrer le fond</button></div><p class="aide">Tu obtiens une image .jpg normale, avec l’animation rangée dedans. Dans le moteur, clique sur l’icône près de l’horloge, puis « Ajouter un fond… ». Rouvre-la ici pour la retoucher.</p></section>
+</aside>
+<script>
+'use strict';
+const $=s=>document.getElementById(s),cv=$('c');
+/* ---------- le programme graphique, le même que celui du moteur Windows ---------- */
+const AIDE=`precision highp float;
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+vec2 h2(vec2 p){float n=h1(p);return vec2(n,h1(p+n+3.7));}
+`;
+const FSG=`uniform sampler2D I,P,M;uniform vec4 C,F,E,B;uniform vec2 R;uniform float T,V,AS;out vec4 o;
+float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+vec3 zn(vec2 u,float c){float d=.5/float(textureSize(M,0).x);return textureLod(M,vec2(clamp(u.x*.5,d,.5-d)+c*.5,u.y),0.).rgb;}
+void main(){vec2 v=gl_FragCoord.xy/R;v.y=1.-v.y;vec2 u=v*C.xy+C.zw;
+if(E.y>0.)u=(u-.5)*(1.-.022*E.y*V*(1.+sin(T*.16)))+.5+.006*E.y*V*vec2(sin(T*.11),cos(T*.09));
+vec3 a=zn(u,0.),b=zn(u,1.);vec2 d=vec2(0);
+if(a.g*F.y>.003){float w=a.g*F.y*V*(.55+.45*sin(T*.37+u.x*4.+3.*sin(T*.11)));d+=w*.0052*vec2(sin(T*1.15+u.y*20.+u.x*16.)+.35*sin(T*2.6+u.x*60.),.3*cos(T*1.5+u.x*26.));}
+if(a.b*F.z>.003)d+=a.b*F.z*V*vec2(.0050*sin(u.y*150.+T*1.3+2.*sin(u.x*9.+T*.4)),.0026*sin(u.x*52.+T*.9+u.y*70.));
+vec3 c=textureLod(I,u+d,0.).rgb;
+if(a.r*F.x>.003){vec2 k=vec2(cos(E.w),sin(E.w)*AS)*.040*F.x*V;float m=fract(T*.026+br(u*vec2(4.,6.))),n=fract(m+.5);vec3 s=mix(textureLod(P,u-k*(m-.5),0.).rgb,textureLod(P,u-k*(n-.5),0.).rgb,abs(2.*m-1.)),e=c-textureLod(P,u,0.).rgb;float z=smoothstep(.10,.26,max(e.r,max(e.g,e.b)));if(z>0.)s+=max(e,0.)*z*(.25+1.3*br(vec2(h1(floor(u*vec2(210.,120.)))*97.,T*1.7)));c=mix(c,s,a.r);}
+if(a.b*F.z>.003)c*=1.+a.b*F.z*V*.5*(br(vec2(u.x*70.+T*.5,u.y*300.-T*1.5))-.5);
+if(b.r*F.w>.003)c*=1.+b.r*F.w*V*.75*(br(vec2(u.x*11.+u.y*7.,T*1.5))+.5*br(vec2(u.x*5.-u.y*9.,T*5.))-.75);
+if(b.g*E.x>.003){float n=.6*br(u*vec2(3.,6.)+vec2(T*.040,T*.008))+.4*br(u*vec2(7.,13.)-vec2(T*.055,-T*.012));c+=b.g*E.x*V*B.rgb*.55*smoothstep(.30,.82,n);}
+if(E.z>.5){float n=floor(T/13.),s=fract(T/13.)*13.;if(s<1.&&a.r>.003){vec2 r=h2(vec2(n,7.)),g=normalize(vec2(r.x>.5?-.9:.9,.40)),z=(u-vec2(.25+.5*r.x,.04+.2*r.y))*vec2(AS,1.)-g*s*.6;float l=-dot(z,g);c+=a.r*step(0.,l)*smoothstep(.24*sin(3.14*s),0.,l)*smoothstep(.0024,0.,abs(dot(z,vec2(-g.y,g.x))))*sin(3.14*s)*vec3(.86,.94,1.);}}
+#ifdef APERCU
+if(Z.w>=0.){int i=int(Z.w+.5);float m=i==0?a.r:i==1?a.g:i==2?a.b:i==3?b.r:i==4?b.g:b.b;c=mix(c,Z.rgb,.5*m);}
+#endif
+o=vec4(c+(h1(gl_FragCoord.xy+T)-.5)/255.,1);}`;
+const VPG=`uniform vec4 C,G,H;uniform float T,AS;out vec4 b;out float y;flat out vec2 a;
+#define MD(x) mod(x,256.)
+#define PN G.x
+#define PD G.y
+void main(){vec2 s=vec2(gl_VertexID&1,gl_VertexID>>1),t=s*2.-1.,p0=C.zw*vec2(AS,1.),p1=p0+C.xy*vec2(AS,1.),p;int n=gl_InstanceID;bool ok;
+#ifdef PLUIE
+float f=float(n%3),j=float(n/3);vec2 z=vec2(30.+f*26.,1.7+f*.9)*PN;float nx=ceil((p1.x-p0.x+(p1.y-p0.y)*.1)*z.x)+1.,w=floor((j+.5)/nx),k=floor((p0.x+p0.y*.1)*z.x)+j-w*nx,v=h1(vec2(k,f))*19.-T*(4.2+f*1.3),l=floor(p0.y*z.y+v)+w,h=h1(vec2(k,MD(l)+f*31.)),q=mix(.25,.62,s.y);p.y=(l+q-v)/z.y;p.x=(k+.2+.6*fract(h*37.)+t.x*(.055-.01*f))/z.x-p.y*.1;b=vec4(t.x,q,0,0);a=vec2((.46-f*.11)*.62,0);ok=h<PD&&l<=floor(p1.y*z.y+v);
+#endif
+#ifdef FEUILLE
+float f=float(2-n%3),j=float(n/3),z=PN*(1.+f*.5),v=T*H.x*(1.-.12*f)*z*.1,nx=ceil((p1.x-p0.x)*z)+1.,q=floor((j+.5)/nx),l=floor(p0.y*z-v)+q,x=.4*sin(T*.5+l*1.7+f)+h1(vec2(MD(l),f))*9.-T*H.y*z*.1;vec2 g=vec2(floor(p0.x*z+x)+j-q*nx,l),e=MD(g),h=h2(e+f*13.),c=g+.5+.2*(h2(e+5.)-.5)+.1*sin(T*(.8+h.y)+h.y*6.3);float r=T*(.5+h.y)*(h.y>.5?1.:-1.)+h.x*20.,w=H.w>.5?1.:mix(.22,.62,abs(cos(T*(1.+h.y)+h.x*30.)));vec2 d=t*vec2(1.,w)*H.z;c+=vec2(cos(r)*d.x-sin(r)*d.y,sin(r)*d.x+cos(r)*d.y);p=(c+vec2(-x,v))/z;b=vec4(t,0,0);a=vec2(.92*(1.-f*.2),.55+.45*w/.62);ok=h.x<PD&&l<=floor(p1.y*z-v);
+#endif
+#ifdef LUEUR
+float f=float(n&1),j=float(n>>1),z=PN*(1.+f*.7),nx=ceil((p1.x-p0.x)*z)+1.,w=floor((j+.5)/nx);vec2 x=.4*vec2(sin(T*.13+f*3.),cos(T*.11+f*2.))+vec2(0,T*H.x*(1.+f*.3)),g=floor(p0*z+x)+vec2(j-w*nx,w),h=h2(MD(g)+f*19.),c=.5+.27*vec2(sin(T*(.3+h.x)+h.y*6.3),cos(T*(.25+h.y*.5)+h.x*40.)),r=clamp(c+t*.3,0.,1.);float k=.5+.5*sin(T*(.9+h.y*1.5)+h.x*60.);p=(g+r-x)/z;b=vec4(r-c,r);a=vec2(k*k,0);ok=h.x<PD&&g.y<=floor(p1.y*z+x.y);
+#endif
+y=p.y;vec2 u=(p/vec2(AS,1.)-C.zw)/C.xy;gl_Position=ok?vec4(u.x*2.-1.,1.-u.y*2.,0,1):vec4(2,2,2,1);}`;
+const FPG=`uniform sampler2D M;uniform vec4 C;uniform vec2 R;uniform vec3 K;in vec4 b;in float y;flat in vec2 a;out vec4 o;
+void main(){vec2 v=gl_FragCoord.xy/R;v.y=1.-v.y;vec2 u=v*C.xy+C.zw;float d=.5/float(textureSize(M,0).x),c=1.-textureLod(M,vec2(clamp(u.x*.5,d,.5-d)+.5,u.y),0.).b;
+#ifdef PLUIE
+o=vec4(K*a.x*(1.-smoothstep(0.,1.,abs(b.x)))*smoothstep(.25,.5,b.y)*(1.-smoothstep(.56,.62,b.y)),0)*c;
+#endif
+#ifdef FEUILLE
+float m=(1.-smoothstep(.72,1.,length(b.xy)))*a.x;o=vec4(K*a.y*m,m)*c;
+#endif
+#ifdef LUEUR
+float e=dot(b.xy,b.xy);vec2 k=smoothstep(vec2(0),vec2(.14),min(b.zw,1.-b.zw));o=vec4(K*a.x*(1.1*exp(-e*900.)+.34*exp(-e*70.))*k.x*k.y,0)*c;
+#endif
+}`;
+const VS='void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,0,1);}';
+/* nom, famille, finesse, densité la plus forte, couleur, H (chute, vent, taille, rond) ou (montée) */
+const GRAINS=[['Rien'],['Pluie','PLUIE',1,.95,[.76,.84,.98],[0,0,0,0]],['Pétales','FEUILLE',6,.75,[1,.68,.88],[1.15,.9,.105,0]],['Feuilles','FEUILLE',6.5,.65,[.80,.26,.14],[1,.7,.12,0]],['Neige','FEUILLE',9,1,[1,1,1],[.8,.25,.07,1]],['Lucioles','LUEUR',7,.65,[1,.88,.5],[0,0,0,0]],['Braises','LUEUR',6,.6,[1,.48,.16],[.32,0,0,0]]];
+const ZONES=[['Ciel et nuages','#6fb7ff','Le ciel glisse lentement, les étoiles scintillent.',60],['Feuilles et cheveux','#7dff9a','Bouge comme au vent.',50],['Eau et reflets','#5ce1f2','L’eau ondule et brille.',60],['Lumières et néons','#ffd166','Les lampes vacillent doucement.',60],['Brume','#c9b8ff','De la brume passe à cet endroit.',60],['Devant','#ff7ab8','La pluie ou les pétales passent derrière.',null]];
+/* ---------- état ---------- */
+let gl,pg,pp={},U,tx={},img=null,L=0,H=0,mL=0,mH=0,zones=[],force=ZONES.map(z=>z[3]==null?100:z[3]),zone=0,grain=0,ajoute=true,pile=[],T=0,der=0,sale=true,montre=0,nomImage='';
+function prog(vs,fs,d){const e='#version 300 es\n'+d.map(x=>'#define '+x+'\n').join('')+AIDE,p=gl.createProgram();for(const[t,c]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(t);gl.shaderSource(s,e+(t===gl.FRAGMENT_SHADER&&d.includes('APERCU')?'uniform vec4 Z;\n':'')+c);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(p,s)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return{p,u}}
+function texture(i,src,l,h){gl.activeTexture(gl.TEXTURE0+i);tx[i]=tx[i]||gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx[i]);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);if(l)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,l,h,0,gl.RGBA,gl.UNSIGNED_BYTE,src);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)}
+function ouvrirCarte(){gl=cv.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false});if(!gl){dit('Ce navigateur n’a pas WebGL2. Essaie avec Edge, Chrome ou Firefox.');return false}gl.bindVertexArray(gl.createVertexArray());gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);pg=prog(VS,FSG,['APERCU']);return true}
+const dit=t=>{$('dit').textContent=t};
+const toile=(l,h)=>{const c=document.createElement('canvas');c.width=l;c.height=h;return c};
+/* ---------- zones : six calques en niveaux de gris, rangés côte à côte dans une seule image ---------- */
+function rassembler(){const d=new Uint8Array(mL*2*mH*4);for(let y=0;y<mH;y++)for(let x=0;x<mL;x++){const i=y*mL+x,a=(y*mL*2+x)*4,b=a+mL*4;d[a]=zones[0][i];d[a+1]=zones[1][i];d[a+2]=zones[2][i];d[b]=zones[3][i];d[b+1]=zones[4][i];d[b+2]=zones[5][i];d[a+3]=d[b+3]=255}return d}
+const envoyerZones=()=>{if(gl&&mL)texture(2,rassembler(),mL*2,mH)};
+function flou(a,l,h,r){for(let k=0;k<2;k++){const t=new Float32Array(l*h);for(let y=0;y<h;y++){let s=0;for(let x=-r;x<=r;x++)s+=a[y*l+Math.min(l-1,Math.max(0,x))];for(let x=0;x<l;x++){t[y*l+x]=s/(2*r+1);s+=a[y*l+Math.min(l-1,x+r+1)]-a[y*l+Math.max(0,x-r)]}}for(let x=0;x<l;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(h-1,Math.max(0,y))*l+x];for(let y=0;y<h;y++){a[y*l+x]=s/(2*r+1);s+=t[Math.min(h-1,y+r+1)*l+x]-t[Math.max(0,y-r)*l+x]}}}return a}
+/* trouve le ciel (grande zone calme qui part du haut) et les lumières (points bien plus clairs que leur voisinage) */
+function trouver(){
+  const l=320,h=Math.max(8,Math.round(l*H/L)),c=toile(l,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,l,h);const p=x.getImageData(0,0,l,h).data,n=l*h,lum=new Float32Array(n),g=new Float32Array(n);
+  for(let i=0;i<n;i++)lum[i]=(.3*p[i*4]+.59*p[i*4+1]+.11*p[i*4+2])/255;
+  for(let j=1;j<h-1;j++)for(let i=1;i<l-1;i++){const k=j*l+i;g[k]=Math.hypot(lum[k+1]-lum[k-1]+.5*(lum[k+l+1]-lum[k+l-1]+lum[k-l+1]-lum[k-l-1]),lum[k+l]-lum[k-l]+.5*(lum[k+l+1]-lum[k-l+1]+lum[k+l-1]-lum[k-l-1]))}
+  const calme=flou(g.slice(),l,h,2),vu=new Uint8Array(n),file=[];for(let i=2;i<l-2;i++){const k=2*l+i;if(calme[k]<.085){vu[k]=1;file.push(k)}}
+  const ecart=(a,b)=>Math.abs(p[a*4]-p[b*4])+Math.abs(p[a*4+1]-p[b*4+1])+Math.abs(p[a*4+2]-p[b*4+2]);
+  for(let q=0;q<file.length;q++){const k=file[q],i=k%l;for(const m of[k-1,k+1,k-l,k+l]){if(m<0||m>=n||vu[m]||Math.abs(m%l-i)>1)continue;if(calme[m]<.075&&ecart(k,m)<30&&m<n*.8){vu[m]=1;file.push(m)}}}
+  /* les étoiles et les petits nuages laissent des trous : une île de moins de 2 % de l'image appartient au ciel */
+  const ile=new Uint8Array(n);for(let d=0;d<n;d++){if(vu[d]||ile[d])continue;const c=[d];ile[d]=1;for(let q=0;q<c.length;q++){const k=c[q],i=k%l;for(const m of[k-1,k+1,k-l,k+l])if(m>=0&&m<n&&!vu[m]&&!ile[m]&&Math.abs(m%l-i)<2){ile[m]=1;c.push(m)}}if(c.length<n*.02&&!c.some(k=>k>=n-l))for(const k of c){vu[k]=1;file.push(k)}}
+  const part=file.length/n,ciel=new Float32Array(n),moy=flou(lum.slice(),l,h,Math.round(l*.05)),feu=new Float32Array(n);
+  if(part>.05&&part<.82){for(let i=0;i<n;i++)ciel[i]=vu[i]||i<2*l?1:0;flou(ciel,l,h,3);for(let i=0;i<n;i++)ciel[i]=Math.min(1,Math.max(0,(ciel[i]-.62)/.34))}
+  let nf=0;for(let i=0;i<n;i++)if(lum[i]>.52&&lum[i]>moy[i]*1.28+.10&&ciel[i]<.3){feu[i]=1;nf++}
+  if(nf/n>.14)feu.fill(0);flou(feu,l,h,2);for(let i=0;i<n;i++)feu[i]=Math.min(1,feu[i]*2.2);
+  const grandir=(a,z)=>{for(let y=0;y<mH;y++)for(let X=0;X<mL;X++){const fx=Math.min(l-1.001,Math.max(0,(X+.5)*l/mL-.5)),fy=Math.min(h-1.001,Math.max(0,(y+.5)*h/mH-.5)),i=fx|0,j=fy|0,u=fx-i,v=fy-j,k=j*l+i;zones[z][y*mL+X]=255*((a[k]*(1-u)+a[k+1]*u)*(1-v)+(a[k+l]*(1-u)+a[k+l+1]*u)*v)}};
+  memoriser([0,3]);grandir(ciel,0);grandir(feu,3);let s=0;for(let i=0;i<n;i++)s+=ciel[i];return{ciel:s/n,lumieres:nf/n>.14?0:nf/n}}
+/* le ciel sans ce qui est devant : on remplit les trous avec les couleurs voisines, pour que rien ne bave quand il glisse */
+function nettoyerCiel(l){const h=Math.max(8,Math.round(l*H/L)),c=toile(l,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,l,h);const d=x.getImageData(0,0,l,h),niv=[];let w=l,t=h,a=new Float32Array(l*h*4);
+  for(let y=0;y<h;y++)for(let X=0;X<l;X++){const i=(y*l+X)*4,m=zones[0][Math.min(mH-1,(y*mH/h)|0)*mL+Math.min(mL-1,(X*mL/l)|0)]/255,k=m>.9?1:0;a[i]=d.data[i]*k;a[i+1]=d.data[i+1]*k;a[i+2]=d.data[i+2]*k;a[i+3]=k}
+  niv.push([a,w,t]);while(w>2&&t>2){const W=w>>1,Q=t>>1,b=new Float32Array(W*Q*4);for(let y=0;y<Q;y++)for(let X=0;X<W;X++){const o=(y*W+X)*4;for(let e=0;e<4;e++){const i=(y*2*w+X*2)*4+e;b[o+e]=a[i]+a[i+4]+a[i+w*4]+a[i+w*4+4]}if(b[o+3]>1){const q=1/b[o+3];b[o]*=q;b[o+1]*=q;b[o+2]*=q;b[o+3]=1}}a=b;w=W;t=Q;niv.push([a,w,t])}
+  for(let n=niv.length-2;n>=0;n--){const[f,w,t]=niv[n],[g,W,Q]=niv[n+1];for(let y=0;y<t;y++)for(let X=0;X<w;X++){const i=(y*w+X)*4,r=1-Math.min(1,f[i+3]);if(r<=0)continue;const fx=Math.min(W-1,Math.max(0,X/2-.25)),fy=Math.min(Q-1,Math.max(0,y/2-.25)),p=fx|0,q=fy|0,P2=Math.min(W-1,p+1),q2=Math.min(Q-1,q+1),u=fx-p,v=fy-q,w1=(1-u)*(1-v),w2=u*(1-v),w3=(1-u)*v,w4=u*v,A=(q*W+p)*4,B=(q*W+P2)*4,C=(q2*W+p)*4,D=(q2*W+P2)*4,s=g[A+3]*w1+g[B+3]*w2+g[C+3]*w3+g[D+3]*w4;if(s<=0)continue;for(let e=0;e<3;e++)f[i+e]+=r*(g[A+e]*w1+g[B+e]*w2+g[C+e]*w3+g[D+e]*w4)/s;f[i+3]=1}}
+  const f=niv[0][0];let vide=true;for(let i=0;i<l*h;i++){if(f[i*4+3]>0)vide=false;d.data[i*4]=f[i*4];d.data[i*4+1]=f[i*4+1];d.data[i*4+2]=f[i*4+2];d.data[i*4+3]=255}if(!vide)x.putImageData(d,0,0);return c}
+let cielPret=0;const refaireCiel=()=>{clearTimeout(cielPret);cielPret=setTimeout(()=>{texture(1,nettoyerCiel(Math.min(1280,L)));sale=true},120)};
+/* ---------- ouvrir, peindre ---------- */
+function memoriser(l){pile.push(l.map(z=>[z,zones[z].slice()]));if(pile.length>14)pile.shift()}
+function preparer(){L=img.width;H=img.height;const k=Math.min(1,1024/Math.max(L,H));mL=Math.max(8,Math.round(L*k));mH=Math.max(8,Math.round(H*k));zones=ZONES.map(()=>new Uint8Array(mL*mH));pile=[]}
+function afficher(){if(!gl&&!ouvrirCarte())return false;cv.hidden=false;$('depot').hidden=true;$('panneau').classList.remove('attente');cadrer();texture(0,img);return true}
+async function ouvrir(f){if(!f)return;dit('Ouverture…');try{
+  if(new TextDecoder('latin1').decode(await f.slice(-8).arrayBuffer())==='CYBFOND1')return await rouvrir(f);
+  let b=await createImageBitmap(f);const m=Math.min(1,3840/Math.max(b.width,b.height),Math.sqrt(33e6/(b.width*b.height)));if(b.width<64||b.height<64)throw Error('petite');
+  if(m<1||/gif|svg/.test(f.type)){const c=toile(Math.round(b.width*m),Math.round(b.height*m)),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(b,0,0,c.width,c.height);b=c}
+  img=b;nomImage=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,40);$('nom').value=nomImage;preparer();if(!afficher())return;automatique()
+}catch(e){dit(e.message==='petite'?'Cette image est trop petite.':'Je n’arrive pas à lire ce fichier. Essaie une image .jpg, .png ou .webp.');console.warn(e)}}
+function automatique(){const r=trouver();envoyerZones();refaireCiel();pile.length=0;const t=[];if(r.ciel>.02)t.push('le ciel');if(r.lumieres>.0015)t.push('les lumières');dit(t.length?'Trouvé tout seul : '+t.join(' et ')+'. Ajuste au pinceau si besoin.':'Rien trouvé tout seul : choisis une ligne et peins ce qui doit bouger.');montre=performance.now()+1800;sale=true}
+function peindre(ev,premier){const r=cv.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*mL,py=(ev.clientY-r.top)/r.height*mH,R0=+$('taille').value/100*mL*.5,z=zones[zone],s=peindre.p&&!premier?peindre.p:[px,py],n=Math.max(1,Math.ceil(Math.hypot(px-s[0],py-s[1])/(R0*.25)));
+  for(let k=premier?n:1;k<=n;k++){const X=s[0]+(px-s[0])*k/n,Y=s[1]+(py-s[1])*k/n;for(let j=Math.max(0,Y-R0|0);j<Math.min(mH,Y+R0+1);j++)for(let i=Math.max(0,X-R0|0);i<Math.min(mL,X+R0+1);i++){const d=Math.hypot(i-X,j-Y)/R0;if(d>=1)continue;const f=255*Math.min(1,(1-d)*1.9),q=j*mL+i;z[q]=ajoute?Math.max(z[q],f):Math.min(z[q],255-f)}}
+  peindre.p=[px,py];envoyerZones();montre=performance.now()+900;sale=true}
+let trait=false;
+cv.addEventListener('pointerdown',e=>{if(!img||e.button)return;e.preventDefault();cv.setPointerCapture(e.pointerId);memoriser([zone]);trait=true;peindre(e,true)});
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect(),d=+$('taille').value/100*r.width,o=$('rond');o.style.display=e.pointerType==='touch'?'none':'block';o.style.width=o.style.height=d+'px';o.style.transform=`translate(${e.clientX-d/2}px,${e.clientY-d/2}px)`;if(trait)peindre(e)});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>{if(trait&&zone===0)refaireCiel();trait=false});
+cv.addEventListener('pointerleave',()=>{$('rond').style.display='none'});
+/* ---------- dessin ---------- */
+function cadrer(){if(!img)return;const b=cv.parentElement,s=getComputedStyle(b),l=b.clientWidth-parseFloat(s.paddingLeft)*2,h=b.clientHeight-parseFloat(s.paddingTop)*2,k=Math.min(l/L,h/H),d=Math.min(devicePixelRatio||1,2);cv.style.width=Math.round(L*k)+'px';cv.style.height=Math.round(H*k)+'px';cv.width=Math.min(L,Math.round(L*k*d));cv.height=Math.min(H,Math.round(H*k*d));sale=true}
+new ResizeObserver(cadrer).observe(cv.parentElement);
+const reglages=()=>({F:[force[0]/50,force[1]/50,force[2]/50,force[3]/50],E:[force[4]/50,+$('souffle').value/50,$('filante').checked?1:0,+$('sens').value],B:couleur($('brumec').value)});
+const couleur=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+function dessiner(){const r=reglages(),as=L/H,C=[1,1,0,0],u=pg.u,g=GRAINS[grain];gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);gl.useProgram(pg.p);gl.uniform1i(u.I,0);gl.uniform1i(u.P,1);gl.uniform1i(u.M,2);gl.uniform4f(u.C,...C);gl.uniform4f(u.F,...r.F);gl.uniform4f(u.E,...r.E);gl.uniform4f(u.B,...r.B,0);gl.uniform2f(u.R,cv.width,cv.height);gl.uniform1f(u.T,T);gl.uniform1f(u.V,1);gl.uniform1f(u.AS,as);const voir=trait||performance.now()<montre,c=couleur(ZONES[zone][1]);gl.uniform4f(u.Z,...c,voir?zone:-1);gl.drawArrays(gl.TRIANGLES,0,3);
+  if(g[1]){const p=pp[g[1]]||(pp[g[1]]=prog(VPG,FPG,[g[1]])),n=nombre(g,as),d=g[3]*+$('qte').value/100;gl.useProgram(p.p);gl.uniform1i(p.u.M,2);gl.uniform4f(p.u.C,...C);gl.uniform4f(p.u.G,g[2],d,0,0);if(p.u.H)gl.uniform4f(p.u.H,...g[5]);gl.uniform2f(p.u.R,cv.width,cv.height);gl.uniform1f(p.u.T,T);gl.uniform1f(p.u.AS,as);gl.uniform3f(p.u.K,...g[4]);gl.enable(gl.BLEND);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}}
+function nombre(g,x){let n=0;for(let f=0;f<3;f++){const t=g[1]==='PLUIE'?(Math.ceil((x+.1)*(30+f*26)*g[2])+2)*(Math.ceil((1.7+f*.9)*g[2])+2):g[1]==='FEUILLE'?(Math.ceil(x*g[2]*(1+f*.5))+2)*(Math.ceil(g[2]*(1+f*.5))+2):f<2?(Math.ceil(x*g[2]*(1+f*.7))+2)*(Math.ceil(g[2]*(1+f*.7))+2):0;n=Math.max(n,t)}return n*(g[1]==='LUEUR'?2:3)}
+const calme=matchMedia('(prefers-reduced-motion: reduce)');
+function tour(t){requestAnimationFrame(tour);if(!img||!gl||document.hidden)return;if(t-der<1000/31&&!sale)return;if(!calme.matches)T+=Math.min(.1,(t-der)/1000);der=t;sale=false;dessiner()}
+requestAnimationFrame(tour);
+/* ---------- commandes ---------- */
+GRAINS.forEach((g,i)=>{const b=document.createElement('button');b.textContent=g[0];b.onclick=()=>{grain=i;maj()};$('grains').append(b)});
+ZONES.forEach((z,i)=>{const d=document.createElement('div'),b=document.createElement('button');d.className='zone';b.innerHTML='<i></i>';b.style.setProperty('--c',z[1]);b.append(z[0]);b.onclick=()=>{zone=i;montre=performance.now()+1600;maj()};d.append(b);if(z[3]!=null){const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=force[i];r.setAttribute('aria-label','Force : '+z[0]);r.oninput=()=>{force[i]=+r.value;sale=true};d.append(r)}$('zones').append(d)});
+function maj(){[...$('grains').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===grain));[...$('zones').children].forEach((d,i)=>{d.firstChild.setAttribute('aria-pressed',i===zone);if(d.lastChild.type==='range')d.lastChild.value=force[i]});$('plus').setAttribute('aria-pressed',ajoute);$('moins').setAttribute('aria-pressed',!ajoute);$('astuce').textContent=ZONES[zone][2]+' Peins sur l’image pour choisir où.';sale=true}
+$('plus').onclick=()=>{ajoute=true;maj()};$('moins').onclick=()=>{ajoute=false;maj()};
+const defaire=()=>{const l=pile.pop();if(!l)return;for(const[z,a]of l)zones[z]=a;envoyerZones();if(l.some(x=>x[0]===0))refaireCiel();montre=performance.now()+900;sale=true};$('defaire').onclick=defaire;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&e.target.type!=='text'){e.preventDefault();defaire()}});
+$('vider').onclick=()=>{memoriser([zone]);zones[zone].fill(0);envoyerZones();if(!zone)refaireCiel();sale=true};$('auto').onclick=()=>img?automatique():$('fichier').click();
+for(const n of['ouvrir1','ouvrir2'])$(n).onclick=()=>$('fichier').click();$('fichier').onchange=e=>{ouvrir(e.target.files[0]);e.target.value=''};
+for(const n of['dragenter','dragover'])addEventListener(n,e=>{e.preventDefault();document.body.classList.add('survol')});for(const n of['dragleave','drop'])addEventListener(n,e=>{e.preventDefault();document.body.classList.remove('survol')});addEventListener('drop',e=>ouvrir(e.dataTransfer.files[0]));addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])][0];if(f)ouvrir(f)});
+/* ---------- le fichier : une image .jpg normale, puis les réglages, le ciel et les zones, puis quatre tailles et « CYBFOND1 » tout à la fin ---------- */
+const enBlob=(c,t,q)=>new Promise((o,n)=>c.toBlob(b=>b?o(b):n(Error('image')),t,q));
+async function fabriquer(){const r=reglages(),g=GRAINS[grain],n=x=>+(+x).toFixed(4),nom=($('nom').value.trim()||'Mon fond').replace(/[\r\n]/g,' ');
+  const texte=['0.5 0.5',r.F.map(n).join(' '),r.E.map(n).join(' '),r.B.map(n).join(' '),[grain,g[2]||0,n((g[3]||0)*+$('qte').value/100),...(g[4]||[0,0,0]),...(g[5]||[0,0,0,0])].join(' '),nom,'qte='+$('qte').value+' zoom='+$('souffle').value+' brume='+$('brumec').value+' forces='+force.join(',')].join('\n')+'\n';
+  const c=toile(L,H);c.getContext('2d').drawImage(img,0,0);const z=toile(mL*2,mH),d=new ImageData(new Uint8ClampedArray(rassembler().buffer),mL*2,mH);z.getContext('2d').putImageData(d,0,0);
+  const b=[await enBlob(c,'image/jpeg',.93),new Blob([texte]),await enBlob(nettoyerCiel(Math.min(1600,L)),'image/jpeg',.92),await enBlob(z,'image/png')],t=new DataView(new ArrayBuffer(16));b.forEach((x,i)=>t.setUint32(i*4,x.size,true));return new Blob([...b,t.buffer,'CYBFOND1'],{type:'image/jpeg'})}
+async function rouvrir(f){const a=await f.arrayBuffer(),v=new DataView(a),q=a.byteLength-24;let p=0;const m=[0,1,2,3].map(i=>{const n=v.getUint32(q+i*4,true),b=a.slice(p,p+n);p+=n;return b});if(p!==q)throw Error('fond');const l=new TextDecoder().decode(m[1]).split('\n'),e=l[2].split(' ').map(Number),g=l[4].split(' ').map(Number),o=Object.fromEntries((l[6]||'').split(' ').map(x=>x.split('=')));
+  img=await createImageBitmap(new Blob([m[0]]));preparer();const z=await createImageBitmap(new Blob([m[3]])),c=toile(z.width,z.height),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(z,0,0);if(z.width===mL*2&&z.height===mH){const d=x.getImageData(0,0,z.width,z.height).data;for(let y=0;y<mH;y++)for(let X=0;X<mL;X++){const i=y*mL+X,q=(y*mL*2+X)*4,w=q+mL*4;zones[0][i]=d[q];zones[1][i]=d[q+1];zones[2][i]=d[q+2];zones[3][i]=d[w];zones[4][i]=d[w+1];zones[5][i]=d[w+2]}}
+  grain=Math.min(GRAINS.length-1,g[0]|0);$('nom').value=l[5]||'';$('filante').checked=e[2]>.5;$('sens').value=[...$('sens').options].reduce((a,b)=>Math.abs(b.value-e[3])<Math.abs(a.value-e[3])?b:a).value;if(o.qte)$('qte').value=o.qte;if(o.zoom)$('souffle').value=o.zoom;if(/^#[0-9a-f]{6}$/i.test(o.brume||''))$('brumec').value=o.brume;if(o.forces)force=o.forces.split(',').map(Number).slice(0,6);maj();if(afficher()){envoyerZones();refaireCiel();dit('Fond rouvert : tu peux le retoucher.')}}
+/* dans Claude, la page demande à l'application d'enregistrer ; ouverte depuis un dossier, le navigateur s'en charge */
+const coffre=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
+$('garder').onclick=async()=>{if(!img)return;dit('Préparation du fichier…');try{const b=await fabriquer(),base=($('nom').value.trim()||'Mon fond').normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]+/g,' ').replace(/\s+/g,' ').trim()||'Mon fond',n=(/anim/i.test(base)?base:base+' animé')+'.jpg',d=coffre&&await coffre;
+  if(d)await d.save({filename:n,data:b});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  dit('Enregistré : '+n+' ('+(b.size/1048576).toFixed(1).replace('.',',')+' Mo).')}catch(e){console.warn(e);dit(e.code==='declined'?'Pas enregistré.':e.code?'L’enregistrement n’est pas possible ici. Ouvre cette page dans un navigateur sur ton PC.':'L’enregistrement a raté : '+e.message)}};
+/* en ligne, trois exemples pour voir ce que l'outil sait faire avant d'ouvrir sa propre image */
+const EXEMPLES=[['Étoiles','etoiles',5],['Cerisiers','cerisiers',2],['Arrêt de bus','bus',1]];
+async function exemple([nom,f,g]){try{const a=await fetch('../bureau/fonds/'+f+'.webp');if(!a.ok)throw Error(a.status);const b=await a.blob();await ouvrir(new File([b],nom+'.webp',{type:'image/webp'}));grain=g;maj();dit('Exemple « '+nom+' ». Ouvre ton image pour la remplacer.')}catch(e){console.warn(e)}}
+if(/^http/.test(location.protocol)&&!/#vide/.test(location.hash)){for(const e of EXEMPLES){const b=document.createElement('button'),i=new Image();i.alt='';i.src='../bureau/fonds/'+e[1]+'-p.webp';b.append(i,e[0]);b.onclick=()=>exemple(e);$('exemples').append(b)}$('exemples').hidden=false;exemple(EXEMPLES[0])}
+for(const n of['qte','souffle','brumec','sens','filante'])$(n).addEventListener('input',()=>{sale=true});
+maj();
+</script>
+</body>
+</html>
