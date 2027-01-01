@@ -22,7 +22,7 @@ State on 1 January 2027.
 | [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 700 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card. Also plays your own videos and pictures | Not tried on a PC with a graphics card, in 4K or with several screens |
 | [Animate a picture](animateur/) | A web page that animates a still picture: sky, leaves, water, lights, mist, rain, petals, snow | Finds the sky and the lights, lets you correct them with a brush, saves an ordinary .jpg that the engine can animate. Tried in Chromium | Not tried on a real phone |
 | [Music widget](gadgets/cyberos-musique/) | An extension for [DeskGlaze](https://github.com/perfree/deskglaze): what Windows is playing, progress bar, controls, lyrics | Shows the current song and its lyrics inside DeskGlaze 0.3.1 on Windows 11 25H2, with a test player | Not tried with Spotify or a browser playing. Buttons and dragging not tried on a real Windows |
-| [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks and settings | Both levels applied on a throwaway Windows 11 25H2. Security settings were the same before and after | The gain is being measured on a full Windows 11. Nothing has been applied to a PC in daily use |
+| [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks and settings | Both levels applied on a throwaway Windows 11 25H2. Security settings were the same before and after. In a virtual machine: 330 MB of memory and 16 programs less | Nothing has been applied to a PC in daily use. No FPS gain is measured or promised |
 
 ### The mockup
 
@@ -66,10 +66,34 @@ Open [`animateur/index.html`](animateur/) in a browser, or choose **Animer une i
 
 Every change runs on throwaway Windows machines lent by GitHub. The figures are on the page of each [run](https://github.com/Triplex78654/CyberOS/actions/workflows/premier-lancement.yml). First results, 1 January 2027, without a graphics card:
 
-- **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. The test compares the screen with the chosen wallpaper: 95 % of the points match on Windows Server 2025, and 88 % on Windows 11. Once closed, the old desktop is back. It stops completely (0.00 % of the processor) in full screen and after 2 minutes without input, then resumes. Its graphics cost cannot be judged there, because the processor draws everything.
+- **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. The test compares the screen with the chosen wallpaper: 95 % of the points match, on Windows 11 and on Windows Server 2025. Once closed, the old desktop is back. It stops completely (0.00 % of the processor) in full screen and after 2 minutes without input, then resumes. Its graphics cost cannot be judged there, because the processor draws everything.
+- **Your own wallpapers:** the test opens the menu, adds a video with **Ajouter un fond…** and sees it play with the right colours, after several loops. An animated picture made with the tool moves. A sideways phone photo is turned upright, and costs nothing once drawn.
 - **DeskGlaze with the music widget:** the test reads the screen and finds the song, the artist and the right line of lyrics. About 32 MB of memory and 0.5 % of one core while a song plays (Windows 11 on ARM).
 - **Cleanup, level 1:** the dry run changes nothing. The real run takes about a minute and all 114 registry values are in place. Defender, the firewall, User Account Control and updates did not change. That image was already lean, so only 4 or 5 apps were removed.
 - **Cleanup, level 2:** services, tasks and settings were applied and then restored. Removing old components could not always be undone, so it is now an option that is off by default.
+
+### Check your PC for games
+
+`recette/verifier.ps1` reads the settings that slow games down, and the protections that anti-cheats ask for: memory speed, Resizable BAR, screen refresh rate, TPM, Secure Boot, memory integrity. **It changes nothing** and does not need administrator rights. Its text is in French.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File recette\verifier.ps1
+```
+
+### What the cleanup gains
+
+Measured in a virtual machine on 1 January 2027: Windows 11 Enterprise 26H2 in French, 8 GB of memory, 4 cores. Each figure is an average over one minute, 8 minutes after a restart.
+
+| State | Programs | Services | Committed memory | Start-up |
+|---|---|---|---|---|
+| New Windows | 134 | 89 | 1,942 MB | 21.8 s |
+| Level 1 | 121 | 85 | 1,638 MB | 24.8 s |
+| Levels 1 and 2 | 118 | 82 | 1,613 MB | 21.7 s |
+
+- Nearly all the gain comes from level 1. Level 2 adds little.
+- Start-up does not change. The 24.8 s for level 1 is a single measurement, on the first restart after the changes.
+- New Windows and "levels 1 and 2" were measured twice; the table gives the second figure. The two differed by 97 MB, then by 5 MB.
+- What is left in memory is mostly Defender, about 280 MB. It stays on deliberately.
 
 <!-- ESSAIS-WINDOWS -->
 
@@ -123,7 +147,7 @@ You can write in English or French. Rules and details are in [CONTRIBUTING.md](C
 
 1. Run the engine on real PCs with different graphics cards and several screens.
 2. Add system and notes widgets for DeskGlaze.
-3. Measure each cleanup step in a virtual machine with a full Windows 11, and keep only what helps.
+3. Measure the cleanup options (printing, search, OneDrive, background apps) in the same virtual machine.
 4. Measure the cost of the glass and the widgets.
 5. Translate the interface into English.
 

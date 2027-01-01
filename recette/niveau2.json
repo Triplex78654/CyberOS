@@ -1,5 +1,5 @@
 {
- "version": "1.0",
+ "version": "1.1",
  "source": "Liste de Microsoft pour Windows client : https://learn.microsoft.com/windows/iot/iot-enterprise/optimize/services",
  "services": [
   { "nom": "DiagTrack", "avis": "Microsoft : peut être désactivé", "role": "Envoie les données de diagnostic à Microsoft", "perte": "Les succès de quelques anciens jeux Xbox Live peuvent ne plus se débloquer" },
@@ -26,7 +26,9 @@
  ],
  "registre": [
   { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "AllowCloudSearch", "valeur": 0, "role": "La recherche de Windows n'interroge plus le nuage" },
-  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Error Reporting", "nom": "Disabled", "valeur": 1, "role": "Les rapports de plantage ne partent plus chez Microsoft" }
+  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Error Reporting", "nom": "Disabled", "valeur": 1, "role": "Les rapports de plantage ne partent plus chez Microsoft" },
+  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive", "nom": "DisableFileSyncNGSC", "valeur": 1, "option": "SansOneDrive", "role": "OneDrive ne démarre plus. Vérifie d'abord que tes fichiers sont tous sur le PC : ceux qui ne sont qu'en ligne ne s'ouvriraient plus" },
+  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy", "nom": "LetAppsRunInBackground", "valeur": 2, "option": "SansArrierePlan", "role": "Les applis du Store s'arrêtent quand tu les fermes. Leurs notifications peuvent ne plus arriver" }
  ],
  "noteComposants": "Option -RetirerComposants seulement. Essai du 1er janvier 2027 : 4 composants sur 5 n'ont pas pu être réinstallés (erreur 0x800f0950).",
  "composants": [

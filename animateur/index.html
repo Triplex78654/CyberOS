@@ -57,7 +57,7 @@ input[type=color]{width:64px;height:34px;border:1px solid var(--bord);border-rad
   <div id="rond"></div>
 </div>
 <aside class="attente" id="panneau">
-  <section class="ouvre"><div class="rang"><button id="ouvrir2">Ouvrir une image</button><button id="auto">Animer tout seul</button></div><input type="file" id="fichier" accept="image/*" hidden><p class="aide" id="dit" role="status"></p><div class="exemple" id="exemples" hidden></div></section>
+  <section class="ouvre"><div class="rang"><button class="fort" id="ouvrir2">Ouvrir une image</button><button id="auto">Animer tout seul</button></div><input type="file" id="fichier" accept="image/*" hidden><p class="aide" id="dit" role="status"></p><div class="exemple" id="exemples" hidden><p class="aide" style="order:9;flex:1 0 100%;margin-top:0">Images d’exemple : « Étoiles » de Rihan (CC BY-SA), « Cerisiers » et « Arrêt de bus » d’Uncle Mugen.</p></div></section>
   <section><h2>Ce qui tombe ou flotte</h2><div class="rang" id="grains"></div><label class="trait" style="margin-top:8px">Quantité<input type="range" id="qte" min="5" max="100" value="45"></label></section>
   <section><h2>Ce qui bouge dans l’image</h2><div id="zones"></div><p class="aide" id="astuce">Choisis une ligne, puis peins sur l’image.</p></section>
   <section><h2>Pinceau</h2><div class="rang"><button id="plus" aria-pressed="true">Ajouter</button><button id="moins" aria-pressed="false">Enlever</button><button id="defaire">Annuler</button></div><label class="trait" style="margin-top:8px">Taille<input type="range" id="taille" min="2" max="40" value="12"></label><div class="rang"><button id="vider">Vider cette zone</button></div></section>

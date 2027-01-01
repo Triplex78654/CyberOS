@@ -22,7 +22,7 @@ Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 | [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 700 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique. Lit aussi tes vidéos et tes images | Pas essayé sur un PC avec carte graphique, en 4K ou avec plusieurs écrans |
 | [Animer une image](animateur/) | Une page web qui anime une image fixe : ciel, feuilles, eau, lumières, brume, pluie, pétales, neige | Trouve le ciel et les lumières, se corrige au pinceau, enregistre un .jpg normal que le moteur sait animer. Essayé dans Chromium | Pas essayé sur un vrai téléphone |
 | [Gadget musique](gadgets/cyberos-musique/) | Une extension pour [DeskGlaze](https://github.com/perfree/deskglaze) : ce que joue Windows, la barre d'avance, les commandes, les paroles | Montre le morceau en cours et ses paroles dans DeskGlaze 0.3.1 sur Windows 11 25H2, avec un lecteur d'essai | Pas essayée avec Spotify ou un navigateur qui joue. Boutons et déplacement pas essayés sur un vrai Windows |
-| [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches et les réglages | Les deux niveaux appliqués sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après | Le gain est en cours de mesure sur un Windows 11 complet. Rien n'a été appliqué sur un PC utilisé tous les jours |
+| [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches et les réglages | Les deux niveaux appliqués sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après. Dans une machine virtuelle : 330 Mo de mémoire et 16 programmes en moins | Rien n'a été appliqué sur un PC utilisé tous les jours. Aucun gain de FPS n'est mesuré ni promis |
 
 ### La maquette
 
@@ -66,10 +66,35 @@ Ouvre [`animateur/index.html`](animateur/) dans un navigateur, ou choisis **Anim
 
 Chaque changement tourne sur des Windows jetables prêtés par GitHub. Les chiffres sont sur la page de chaque [essai](https://github.com/Triplex78654/CyberOS/actions/workflows/premier-lancement.yml). Premiers résultats, 1er janvier 2027, sans carte graphique :
 
-- **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. L'essai compare l'écran au fond choisi : 95 % des points correspondent sur Windows Server 2025 et 88 % sur Windows 11. Une fois fermé, l'ancien bureau est revenu. Il s'arrête complètement (0,00 % du processeur) en plein écran et après 2 minutes sans souris ni clavier, puis il reprend. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
+- **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. L'essai compare l'écran au fond choisi : 95 % des points correspondent, sur Windows 11 comme sur Windows Server 2025. Une fois fermé, l'ancien bureau est revenu. Il s'arrête complètement (0,00 % du processeur) en plein écran et après 2 minutes sans souris ni clavier, puis il reprend. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
+- **Tes propres fonds :** l'essai ouvre le menu, ajoute une vidéo avec **Ajouter un fond…** et la voit tourner avec les bonnes couleurs, après plusieurs boucles. Une image animée sortie de l'outil bouge. Une photo de téléphone couchée est redressée, et elle ne coûte rien une fois dessinée.
 - **DeskGlaze avec le gadget musique :** l'essai lit l'écran et y retrouve le morceau, l'artiste et la bonne phrase de paroles. Environ 32 Mo de mémoire et 0,5 % d'un cœur pendant un morceau (Windows 11 sur ARM).
 - **Nettoyage, niveau 1 :** l'essai à blanc ne change rien. Le vrai passage prend une minute environ et les 114 valeurs du registre sont en place. Defender, le pare-feu, le contrôle de compte et les mises à jour n'ont pas bougé. Cette image était déjà légère : 4 ou 5 applis seulement ont été enlevées.
 - **Nettoyage, niveau 2 :** services, tâches et réglages ont été appliqués puis remis comme avant. Le retrait des vieux composants n'a pas toujours pu être annulé : c'est maintenant une option, coupée au départ.
+
+### Vérifier ton PC pour les jeux
+
+`recette/verifier.ps1` lit les réglages qui freinent les jeux, et les protections que les anti-triche demandent : vitesse de la mémoire, Resizable BAR, fréquence des écrans, TPM, démarrage sécurisé, isolation du noyau. **Il ne change rien** et n'a pas besoin des droits d'administrateur.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File recette\verifier.ps1
+```
+
+### Ce que gagne le nettoyage
+
+Mesuré dans une machine virtuelle le 1er janvier 2027 : Windows 11 Entreprise 26H2 en français, 8 Go de mémoire, 4 cœurs. Chaque mesure est une moyenne sur une minute, 8 minutes après un redémarrage.
+
+| État | Programmes | Services | Mémoire réservée | Démarrage |
+|---|---|---|---|---|
+| Windows neuf | 134 | 89 | 1 942 Mo | 21,8 s |
+| Niveau 1 | 121 | 85 | 1 638 Mo | 24,8 s |
+| Niveaux 1 et 2 | 118 | 82 | 1 613 Mo | 21,7 s |
+
+- Presque tout le gain vient du niveau 1. Le niveau 2 ajoute peu.
+- Le démarrage ne change pas. Les 24,8 s du niveau 1 sont une seule mesure, au premier redémarrage après les changements.
+- Windows neuf et « niveaux 1 et 2 » ont été mesurés deux fois ; le tableau donne la seconde mesure. Les deux différaient de 97 Mo, puis de 5 Mo.
+- « Mémoire réservée » : ce que Windows et les programmes ont demandé, même s'ils ne s'en servent pas encore.
+- Ce qui reste surtout en mémoire : Defender, environ 280 Mo. Il reste actif exprès.
 
 <!-- ESSAIS-WINDOWS -->
 
@@ -123,7 +148,7 @@ Tu peux écrire en français ou en anglais. Les règles et les détails sont dan
 
 1. Faire tourner le moteur sur de vrais PC, avec des cartes graphiques différentes et plusieurs écrans.
 2. Ajouter les gadgets système et notes pour DeskGlaze.
-3. Mesurer chaque étape du nettoyage dans une machine virtuelle avec un Windows 11 complet, et ne garder que ce qui sert.
+3. Mesurer les options du nettoyage (impression, recherche, OneDrive, applis en arrière-plan) dans la même machine virtuelle.
 4. Mesurer le coût du verre et des gadgets.
 5. Traduire l'interface en anglais.
 
