@@ -61,7 +61,7 @@ function Ouvrir-Bureau {
   Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 6; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
 }
 function Degager {
-  foreach ($t in 'System Properties', 'Propriétés système') { if ([Ecran]::Fermer($t)) { Dire "message de Windows fermé : $t"; Start-Sleep 2 } }
+  foreach ($t in 'Performance Options', 'Options de performances', 'System Properties', 'Propriétés système') { if ([Ecran]::Fermer($t)) { Dire "message de Windows fermé : $t"; Start-Sleep 2 } }
   try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" }
 }
 # Le texte visible sur une capture, et la carte de ce qui diffère entre deux captures : pour comprendre un essai raté sans voir l'image

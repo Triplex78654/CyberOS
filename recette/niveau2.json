@@ -11,6 +11,9 @@
   { "nom": "Spooler", "option": "SansImprimante", "avis": "Microsoft : peut être désactivé", "role": "Impression", "perte": "Plus aucune impression, PDF compris" },
   { "nom": "WSearch", "option": "SansRecherche", "avis": "Gain à mesurer", "role": "Index des fichiers pour la recherche", "perte": "Recherche de fichiers plus lente dans le menu Démarrer" }
  ],
+ "remettre": [
+  {"nom": "WerSvc", "start": 3, "role": "Rapports d'erreurs : le niveau 1 coupe ce service, et Microsoft le déconseille. Il repasse en manuel"}
+ ],
  "gardes": "SysMain, WerSvc, DPS, DoSvc, DusmSvc et WpnUserService restent actifs : Microsoft déconseille de les couper. CDPSvc aussi : l'éclairage nocturne et des réglages rapides en dépendent.",
  "taches": [
   { "chemin": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "nom": "DmClient", "role": "Demandes d'avis" },
@@ -22,7 +25,8 @@
   { "chemin": "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\", "nom": "UsageDataFlushing", "role": "Statistiques d'utilisation" }
  ],
  "registre": [
-  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "AllowCloudSearch", "valeur": 0, "role": "La recherche de Windows n'interroge plus le nuage" }
+  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "AllowCloudSearch", "valeur": 0, "role": "La recherche de Windows n'interroge plus le nuage" },
+  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Error Reporting", "nom": "Disabled", "valeur": 1, "role": "Les rapports de plantage ne partent plus chez Microsoft" }
  ],
  "noteComposants": "Option -RetirerComposants seulement. Essai du 1er janvier 2027 : 4 composants sur 5 n'ont pas pu être réinstallés (erreur 0x800f0950).",
  "composants": [

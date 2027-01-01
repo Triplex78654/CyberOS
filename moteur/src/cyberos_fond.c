@@ -6,7 +6,12 @@
    cyberos_fond.exe --fenetre             essai dans une simple fenêtre
    cyberos_fond.exe --essai 20            tourne 20 secondes, écrit mesures.txt, puis se ferme
    cyberos_fond.exe --scene bus,plage     un fond par écran (écran principal d'abord)
-   cyberos_fond.exe --ips 10              10, 15 ou 30 images par seconde
+   cyberos_fond.exe --ips 10              10, 15 ou 30 images par seconde (fonds dessinés)
+   cyberos_fond.exe --ips-video 30        la même chose pour les vidéos
+
+   Pour utiliser tes propres vidéos : pose des fichiers .mp4 dans le dossier « videos », à côté du programme.
+   Elles tournent en boucle, sans le son, et c'est la puce vidéo de la carte graphique qui les lit.
+
    cyberos_fond.exe --arret               ferme celui qui tourne */
 #ifndef UNICODE
 #define UNICODE
@@ -20,11 +25,16 @@
 #define WINVER 0x0A00
 #include <windows.h>
 #include <shellapi.h>
+#include <d3d10.h>
 #include <d3d11.h>
 #include <dxgi1_3.h>
 #include <wincodec.h>
 #include <psapi.h>
 #include <dwmapi.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#include <mferror.h>
 #include <math.h>
 #include <stdio.h>
 #include <wchar.h>
@@ -38,12 +48,23 @@
 #define LIBERER(p) do { if (p) { IUnknown_Release((IUnknown *)(p)); (p) = NULL; } } while (0)
 #define NOM L"CYBEROS Fond"
 #define MAX_ECRANS 6
-#define MAX_SCENES 40
+#define MAX_SCENES 90
 #define WM_ICONE (WM_APP + 1)
 #define WM_FERMER (WM_APP + 2)
 
+typedef struct {                                  /* une vidéo lue en boucle, sans le son */
+    wchar_t fichier[MAX_PATH];
+    IMFSourceReader *lecteur;
+    IMFSample *attente;                           /* l'image suivante, déjà décodée */
+    ID3D11Texture2D *tx[2];                       /* luminosité et couleur ; une seule texture quand la carte décode */
+    ID3D11ShaderResourceView *vues[2];
+    int pas, haut, tl, th, plein, vieux, vues_total, tour, neuf, rate, materiel;   /* haut : lignes décodées ; tl, th : taille des textures */
+    double t, suivant, fin, ips, du, der;
+} Film;
+
 typedef struct {
     wchar_t cle[32], nom[64];
+    Film *film;                                   /* NULL pour un fond dessiné */
     float pos[2], ciel[3], couleur[3], finesse;   /* finesse : nombre de cases des particules */
     int grains, largeur, hauteur, usages;         /* grains : 0 aucun, 1 pluie, 2 pétales ou neige, 3 lueurs */
     ID3D11PixelShader *ps, *ps_grains;
@@ -63,12 +84,14 @@ typedef struct {
     ID3D11RenderTargetView *cible;
     ID3D11Buffer *constantes;
     Constantes c;                                 /* valeurs envoyées à la carte graphique à chaque image */
+    double du;                                    /* heure de la prochaine image */
+    int montrer;
 } Ecran;
 
 static wchar_t dossier[MAX_PATH];
 static Scene scenes[MAX_SCENES];
 static Ecran ecrans[MAX_ECRANS];
-static int nb_scenes, nb_ecrans, ips = 15, sommeil = 120, mode_fenetre, essai, pause_voulue, ecran_eteint, refaire, eco, peindre, muet;
+static int nb_scenes, nb_ecrans, ips = 15, ips_video = 30, films_connus, sommeil = 120, mode_fenetre, essai, pause_voulue, ecran_eteint, refaire, eco, peindre, muet;
 static wchar_t choix[MAX_ECRANS][32];
 static HWND fen_base, fen_hote, fen_essai;
 static UINT msg_barre;
@@ -132,6 +155,27 @@ static void lister_scenes(void) {
     } while (FindNextFileW(h, &f) && nb_scenes < MAX_SCENES);
     FindClose(h);
 }
+/* les vidéos de l'utilisateur : dossier « videos », une par fichier. Rappelé à l'ouverture du menu, pour voir les nouvelles */
+static void lister_films(void) {
+    static const wchar_t *TYPES[] = { L".mp4", L".m4v", L".mov", L".wmv", L".webm", L".mkv" }; wchar_t ch[MAX_PATH]; WIN32_FIND_DATAW f; HANDLE h; int i, k;
+    chemin(ch, L"%ls\\videos\\*", dossier); h = FindFirstFileW(ch, &f); if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        Scene *s = &scenes[nb_scenes]; wchar_t *p = wcsrchr(f.cFileName, L'.'), base[MAX_PATH]; int bon = 0;
+        if ((f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !p) continue;
+        for (i = 0; i < 6; i++) if (!_wcsicmp(p, TYPES[i])) bon = 1;
+        chemin(ch, L"%ls\\videos\\%ls", dossier, f.cFileName); for (i = 0; i < nb_scenes; i++) if (scenes[i].film && !_wcsicmp(scenes[i].film->fichier, ch)) bon = 0;
+        if (!bon) continue;
+        memset(s, 0, sizeof *s); wcscpy(base, f.cFileName); base[p - f.cFileName] = 0; if ((p = wcsrchr(base, L'.')) && p[1] >= L'0' && p[1] <= L'9') *p = 0;    /* « nom.3840x2160 » devient « nom » */
+        for (i = k = 0; base[i] && k < 28; i++) { wchar_t c = towlower(base[i]); if ((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9')) s->cle[k++] = c; else if (k && s->cle[k - 1] != L'-') s->cle[k++] = L'-'; }
+        while (k && s->cle[k - 1] == L'-') s->cle[--k] = 0;
+        if (!k) wcscpy(s->cle, L"video");
+        for (i = 0, k = 2; i < nb_scenes; i++) if (!wcscmp(scenes[i].cle, s->cle)) { wchar_t *q = s->cle + min(wcslen(s->cle), 28); if (k > 2) q = wcsrchr(s->cle, L'-'); _snwprintf(q, 4, L"-%d", k++); i = -1; if (k > 90) break; }
+        _snwprintf(s->nom, 63, L"Vidéo : %ls", base); for (i = 7; s->nom[i]; i++) if (s->nom[i] == L'-' || s->nom[i] == L'_') s->nom[i] = L' ';
+        if (!(s->film = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *s->film))) break;
+        wcscpy(s->film->fichier, ch); s->pos[0] = s->pos[1] = .5f; nb_scenes++; films_connus++;
+    } while (FindNextFileW(h, &f) && nb_scenes < MAX_SCENES);
+    FindClose(h);
+}
 static char *programme(const wchar_t *cle, const wchar_t *fic, DWORD *n) {      /* déjà compilé par D3DCompile, prêt pour la carte graphique */
     wchar_t ch[MAX_PATH]; char *d; chemin(ch, L"%ls\\scenes\\%ls\\%ls", dossier, cle, fic); d = lire(ch, n);
     if (!d || *n < 32 || memcmp(d, "DXBC", 4)) { journal(L"%ls : %ls introuvable ou abîmé", cle, fic); if (d) HeapFree(GetProcessHeap(), 0, d); return NULL; }
@@ -151,12 +195,103 @@ static ID3D11ShaderResourceView *image(const wchar_t *cle, const wchar_t *fic, i
     if (px) VirtualFree(px, 0, MEM_RELEASE);
     LIBERER(tx); LIBERER(cv); LIBERER(im); LIBERER(dec); return v;
 }
-static void vider_scene(Scene *s) { int i; LIBERER(s->ps); LIBERER(s->ps_grains); LIBERER(s->vs_grains); for (i = 0; i < 3; i++) LIBERER(s->vues[i]); }
+/* ---------- vidéos : Media Foundation, le lecteur fourni avec Windows. Chargé seulement s'il y a une vidéo ---------- */
+#include "video.h"
+static struct { int etat; HRESULT (WINAPI *demarrer)(ULONG, DWORD); HRESULT (WINAPI *arreter)(void); HRESULT (WINAPI *attributs)(IMFAttributes **, UINT32); HRESULT (WINAPI *genre)(IMFMediaType **); HRESULT (WINAPI *gerant)(UINT *, IMFDXGIDeviceManager **); HRESULT (WINAPI *ouvrir)(LPCWSTR, IMFAttributes *, IMFSourceReader **); } mf;
+static const GUID AUCUN;                           /* unité de temps par défaut */
+static IMFDXGIDeviceManager *gerant;               /* prête notre carte graphique au lecteur, pour qu'elle décode elle-même */
+static int charger_mf(void) {
+    HMODULE a, b; if (mf.etat) return mf.etat > 0;
+    mf.etat = -1; a = LoadLibraryExW(L"mfplat.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32); b = LoadLibraryExW(L"mfreadwrite.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!a || !b) { journal(L"Vidéos : ce Windows n’a pas le lecteur multimédia (Media Foundation)"); return 0; }
+    mf.demarrer = (void *)GetProcAddress(a, "MFStartup"); mf.arreter = (void *)GetProcAddress(a, "MFShutdown"); mf.attributs = (void *)GetProcAddress(a, "MFCreateAttributes"); mf.genre = (void *)GetProcAddress(a, "MFCreateMediaType"); mf.gerant = (void *)GetProcAddress(a, "MFCreateDXGIDeviceManager"); mf.ouvrir = (void *)GetProcAddress(b, "MFCreateSourceReaderFromURL");
+    if (mf.demarrer && mf.arreter && mf.attributs && mf.genre && mf.gerant && mf.ouvrir && SUCCEEDED(mf.demarrer(MF_VERSION, MFSTARTUP_LITE))) mf.etat = 1;
+    return mf.etat > 0;
+}
+static void fermer_lecteur(Film *f) { LIBERER(f->attente); LIBERER(f->lecteur); }
+static void oublier_images(Film *f) { int i; for (i = 0; i < 2; i++) { LIBERER(f->vues[i]); LIBERER(f->tx[i]); } f->tl = f->th = 0; }
+static int lire_format(Scene *s) {
+    Film *f = s->film; IMFMediaType *m = NULL; UINT64 v = 0; UINT32 u = 0; MFVideoArea z; UINT32 n = 0;
+    if (FAILED(IMFSourceReader_GetCurrentMediaType(f->lecteur, MF_SOURCE_READER_FIRST_VIDEO_STREAM, &m))) return 0;
+    if (SUCCEEDED(IMFMediaType_GetUINT64(m, &MF_MT_FRAME_SIZE, &v))) { s->largeur = (int)(v >> 32); s->hauteur = f->haut = (int)(v & 0xffffffff); }
+    f->pas = s->largeur; if (SUCCEEDED(IMFMediaType_GetUINT32(m, &MF_MT_DEFAULT_STRIDE, &u)) && (int)u > 0) f->pas = (int)u;
+    if (SUCCEEDED(IMFMediaType_GetBlob(m, &MF_MT_MINIMUM_DISPLAY_APERTURE, (UINT8 *)&z, sizeof z, &n)) && n == sizeof z && z.Area.cx > 0 && z.Area.cy > 0) { s->largeur = z.Area.cx; s->hauteur = z.Area.cy; }
+    f->ips = 30; if (SUCCEEDED(IMFMediaType_GetUINT64(m, &MF_MT_FRAME_RATE, &v)) && (v & 0xffffffff)) { double k = (double)(v >> 32) / (double)(v & 0xffffffff); if (k >= 1 && k <= 240) f->ips = k; }
+    f->plein = SUCCEEDED(IMFMediaType_GetUINT32(m, &MF_MT_VIDEO_NOMINAL_RANGE, &u)) && u == MFNominalRange_0_255;
+    f->vieux = SUCCEEDED(IMFMediaType_GetUINT32(m, &MF_MT_YUV_MATRIX, &u)) ? u == MFVideoTransferMatrix_BT601 : s->hauteur < 700;
+    LIBERER(m); return s->largeur >= 16 && s->hauteur >= 16;
+}
+static int ouvrir_lecteur(Scene *s, IMFDXGIDeviceManager *g) {
+    Film *f = s->film; IMFAttributes *a = NULL; IMFMediaType *m = NULL; HRESULT hr; int i; static const GUID *FORMES[] = { &MFVideoFormat_NV12, &MFVideoFormat_P010 };
+    if (!charger_mf() || FAILED(mf.attributs(&a, 4))) return 0;
+    if (g) { IMFAttributes_SetUnknown(a, &MF_SOURCE_READER_D3D_MANAGER, (IUnknown *)g); IMFAttributes_SetUINT32(a, &MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE); }
+    IMFAttributes_SetUINT32(a, &MF_LOW_LATENCY, TRUE);                                       /* moins d'images gardées d'avance, donc moins de mémoire */
+    hr = mf.ouvrir(f->fichier, a, &f->lecteur); LIBERER(a);
+    if (SUCCEEDED(hr)) { IMFSourceReader_SetStreamSelection(f->lecteur, MF_SOURCE_READER_ALL_STREAMS, FALSE); hr = IMFSourceReader_SetStreamSelection(f->lecteur, MF_SOURCE_READER_FIRST_VIDEO_STREAM, TRUE); }
+    if (SUCCEEDED(hr)) for (hr = E_FAIL, i = 0; i < (g ? 2 : 1) && FAILED(hr); i++) if (SUCCEEDED(mf.genre(&m))) { IMFMediaType_SetGUID(m, &MF_MT_MAJOR_TYPE, &MFMediaType_Video); IMFMediaType_SetGUID(m, &MF_MT_SUBTYPE, FORMES[i]); hr = IMFSourceReader_SetCurrentMediaType(f->lecteur, MF_SOURCE_READER_FIRST_VIDEO_STREAM, NULL, m); LIBERER(m); }
+    if (SUCCEEDED(hr) && lire_format(s)) { f->materiel = g != NULL; f->t = f->suivant = f->fin = 0; f->tour = 0; return 1; }
+    fermer_lecteur(f); if (!g) journal(L"%ls : Windows ne sait pas lire ce fichier (%08lx)", s->nom, hr);
+    return 0;
+}
+static int preparer_textures(Film *f, DXGI_FORMAT forme, int l, int h) {     /* forme 0 : Windows décode lui-même, on range luminosité et couleur à part */
+    D3D11_TEXTURE2D_DESC d = { l, h, 1, 1, forme ? forme : DXGI_FORMAT_R8_UNORM, { 1, 0 }, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0 }; D3D11_SHADER_RESOURCE_VIEW_DESC v; HRESULT hr;
+    if (f->vues[0] && f->vues[1] && f->tl == l && f->th == h && !f->tx[1] == !!forme) return 1;
+    oublier_images(f); memset(&v, 0, sizeof v); v.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D; v.Texture2D.MipLevels = 1;
+    hr = ID3D11Device_CreateTexture2D(app, &d, NULL, &f->tx[0]);
+    if (SUCCEEDED(hr) && !forme) { d.Width = (l + 1) / 2; d.Height = (h + 1) / 2; d.Format = DXGI_FORMAT_R8G8_UNORM; hr = ID3D11Device_CreateTexture2D(app, &d, NULL, &f->tx[1]); }
+    v.Format = forme == DXGI_FORMAT_P010 ? DXGI_FORMAT_R16_UNORM : DXGI_FORMAT_R8_UNORM; if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView(app, (ID3D11Resource *)f->tx[0], &v, &f->vues[0]);
+    v.Format = forme == DXGI_FORMAT_P010 ? DXGI_FORMAT_R16G16_UNORM : DXGI_FORMAT_R8G8_UNORM; if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView(app, (ID3D11Resource *)(forme ? f->tx[0] : f->tx[1]), &v, &f->vues[1]);
+    if (FAILED(hr)) { oublier_images(f); return 0; }
+    f->tl = l; f->th = h; return 1;
+}
+static int deposer(Scene *s, IMFSample *e) {      /* copie l'image décodée dans nos textures */
+    Film *f = s->film; IMFMediaBuffer *b = NULL; IMFDXGIBuffer *g = NULL; IMF2DBuffer *d2 = NULL; ID3D11Texture2D *t = NULL; int ok = 0;
+    if (FAILED(IMFSample_GetBufferByIndex(e, 0, &b))) return 0;
+    if (f->materiel && SUCCEEDED(IMFMediaBuffer_QueryInterface(b, &IID_IMFDXGIBuffer, (void **)&g)) && SUCCEEDED(IMFDXGIBuffer_GetResource(g, &IID_ID3D11Texture2D, (void **)&t))) {
+        UINT k = 0; D3D11_TEXTURE2D_DESC d; IMFDXGIBuffer_GetSubresourceIndex(g, &k); ID3D11Texture2D_GetDesc(t, &d);
+        if (preparer_textures(f, d.Format, d.Width, d.Height)) { ID3D11DeviceContext_CopySubresourceRegion(ctx, (ID3D11Resource *)f->tx[0], 0, 0, 0, 0, (ID3D11Resource *)t, k, NULL); ok = 1; }
+    } else {
+        BYTE *o = NULL; LONG pas = f->pas; DWORD n = 0; int deux = SUCCEEDED(IMFMediaBuffer_QueryInterface(b, &IID_IMF2DBuffer, (void **)&d2)) && SUCCEEDED(IMF2DBuffer_Lock2D(d2, &o, &pas));
+        if (!deux && SUCCEEDED(IMFMediaBuffer_Lock(b, &o, NULL, &n)) && (pas <= 0 || (UINT64)pas * f->haut * 3 / 2 > n)) pas = 0;
+        if (o && pas > 0 && preparer_textures(f, 0, s->largeur & ~1, s->hauteur & ~1)) {
+            ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)f->tx[0], 0, NULL, o, pas, 0); ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)f->tx[1], 0, NULL, o + (SIZE_T)pas * f->haut, pas, 0); ok = 1; }
+        if (deux) IMF2DBuffer_Unlock2D(d2); else if (o) IMFMediaBuffer_Unlock(b);
+    }
+    LIBERER(t); LIBERER(g); LIBERER(d2); LIBERER(b); return ok;
+}
+static int avancer(Scene *s, double dt) {         /* avance de dt secondes ; rend 1 si l'image a changé */
+    Film *f = s->film; IMFSample *e = NULL; int n, ok = 0;
+    if (f->rate > 3 || (!f->lecteur && !(gerant && ouvrir_lecteur(s, gerant)) && !ouvrir_lecteur(s, NULL))) { f->rate++; return 0; }
+    f->t += dt;
+    for (n = 0; n < 12; n++) {
+        if (!f->attente) {
+            DWORD dr = 0; LONGLONG ts = 0; HRESULT hr = IMFSourceReader_ReadSample(f->lecteur, MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, NULL, &dr, &ts, &f->attente);
+            if (FAILED(hr) || (dr & MF_SOURCE_READERF_ERROR)) { journal(L"%ls : lecture interrompue (%08lx)", s->nom, hr); fermer_lecteur(f); if (f->materiel && ++f->rate == 1) { LIBERER(gerant); journal(L"Vidéos : la carte ne décode pas ce fichier, le processeur prend le relais"); } break; }
+            if (dr & (MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED | MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED)) lire_format(s);
+            if (dr & MF_SOURCE_READERF_ENDOFSTREAM) {                                              /* fin : on repart du début */
+                PROPVARIANT p; memset(&p, 0, sizeof p); p.vt = VT_I8; if (!f->tour) { f->rate = 9; break; }
+                IMFSourceReader_SetCurrentPosition(f->lecteur, &AUCUN, &p); f->t = max(0, f->t - f->fin); f->tour = 0; continue;
+            }
+            if (!f->attente) continue;
+            f->suivant = ts / 1e7; f->tour++;
+        }
+        if (f->suivant > f->t && f->vues[0]) break;
+        LIBERER(e); e = f->attente; f->attente = NULL; f->fin = f->suivant + 1 / f->ips;
+    }
+    if (n == 12 && f->attente) f->t = f->suivant;                                                  /* trop de retard : on ne court pas après */
+    if (e) { ok = deposer(s, e); LIBERER(e); f->vues_total += ok; }
+    return ok;
+}
+static void vider_scene(Scene *s) { int i; if (s->film) { fermer_lecteur(s->film); oublier_images(s->film); } LIBERER(s->ps); LIBERER(s->ps_grains); LIBERER(s->vs_grains); for (i = 0; i < 3; i++) LIBERER(s->vues[i]); }
 static Scene *prendre_scene(const wchar_t *cle) {
     int i; Scene *s = NULL; char *b; DWORD n;
     for (i = 0; i < nb_scenes; i++) if (!wcscmp(scenes[i].cle, cle)) s = &scenes[i];
     if (!s) return NULL;
-    if (!s->ps) {
+    if (s->film) {
+        if (!s->ps) ID3D11Device_CreatePixelShader(app, VIDEO, sizeof VIDEO, NULL, &s->ps);
+        s->film->rate = 0; s->film->du = s->film->der = 0;
+        if (!s->ps || (!s->film->vues[0] && !avancer(s, 0) && !avancer(s, 0))) { vider_scene(s); return NULL; }
+    } else if (!s->ps) {
         if ((b = programme(s->cle, L"image.cso", &n))) { ID3D11Device_CreatePixelShader(app, b, n, NULL, &s->ps); HeapFree(GetProcessHeap(), 0, b); }
         if (s->grains) {
             if ((b = programme(s->cle, L"grains_vs.cso", &n))) { ID3D11Device_CreateVertexShader(app, b, n, NULL, &s->vs_grains); HeapFree(GetProcessHeap(), 0, b); }
@@ -174,13 +309,18 @@ static void rendre_scene(Scene *s) { if (s && --s->usages <= 0) { s->usages = 0;
 static void fermer_carte(void) {
     int i; for (i = 0; i < nb_scenes; i++) { vider_scene(&scenes[i]); scenes[i].usages = 0; }
     for (i = 0; i < 4; i++) { LIBERER(chronos[i].d); LIBERER(chronos[i].a); LIBERER(chronos[i].b); chronos[i].occupe = 0; }
-    LIBERER(vs_plein); LIBERER(lissage); LIBERER(trame); LIBERER(melange); if (ctx) { ID3D11DeviceContext_ClearState(ctx); ID3D11DeviceContext_Flush(ctx); } LIBERER(ctx); LIBERER(app);
+    LIBERER(gerant); LIBERER(vs_plein); LIBERER(lissage); LIBERER(trame); LIBERER(melange); if (ctx) { ID3D11DeviceContext_ClearState(ctx); ID3D11DeviceContext_Flush(ctx); } LIBERER(ctx); LIBERER(app);
 }
 static int ouvrir_carte(void) {
     D3D_FEATURE_LEVEL n[] = { D3D_FEATURE_LEVEL_11_0 }; HRESULT hr; IDXGIDevice1 *x = NULL;
     D3D11_SAMPLER_DESC s = { D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_CLAMP, 0, 1, D3D11_COMPARISON_NEVER, { 0 }, 0, D3D11_FLOAT32_MAX };
     D3D11_RASTERIZER_DESC r = { D3D11_FILL_SOLID, D3D11_CULL_NONE, FALSE, 0, 0, 0, TRUE, FALSE, FALSE, FALSE }; D3D11_BLEND_DESC m;
-    hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED, n, 1, D3D11_SDK_VERSION, &app, NULL, &ctx);
+    hr = E_FAIL;
+    if (films_connus && charger_mf() && SUCCEEDED(hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, n, 1, D3D11_SDK_VERSION, &app, NULL, &ctx))) {
+        ID3D10Multithread *p = NULL; UINT j = 0;                                                   /* le lecteur se sert de la carte depuis ses propres fils */
+        if (SUCCEEDED(ID3D11Device_QueryInterface(app, &IID_ID3D10Multithread, (void **)&p))) { ID3D10Multithread_SetMultithreadProtected(p, TRUE); LIBERER(p); if (SUCCEEDED(mf.gerant(&j, &gerant)) && FAILED(IMFDXGIDeviceManager_ResetDevice(gerant, (IUnknown *)app, j))) LIBERER(gerant); }
+    }
+    if (FAILED(hr)) hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, D3D11_CREATE_DEVICE_BGRA_SUPPORT | (films_connus ? 0 : D3D11_CREATE_DEVICE_SINGLETHREADED), n, 1, D3D11_SDK_VERSION, &app, NULL, &ctx);
     if (FAILED(hr)) { journal(L"Direct3D 11 refusé (%08lx)", hr); return 0; }
     if (SUCCEEDED(ID3D11Device_QueryInterface(app, &IID_IDXGIDevice1, (void **)&x))) { IDXGIDevice1_SetMaximumFrameLatency(x, 1); IDXGIDevice1_SetGPUThreadPriority(x, -7); LIBERER(x); }
     memset(&m, 0, sizeof m); m.RenderTarget[0].BlendEnable = TRUE; m.RenderTarget[0].SrcBlend = m.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE; m.RenderTarget[0].DestBlend = m.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA; m.RenderTarget[0].BlendOp = m.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD; m.RenderTarget[0].RenderTargetWriteMask = 15;
@@ -206,6 +346,7 @@ static void cadrer(Ecran *e) {
     e->nb = s->grains ? n * (s->grains == 3 ? 2 : 3) : 0;
     if (!e->constantes) ID3D11Device_CreateBuffer(app, &d, NULL, &e->constantes);
 }
+static double periode(const Ecran *e) { const Film *f = e->scene ? e->scene->film : NULL; return 1.0 / (f ? min((double)ips_video, f->ips) : (double)ips); }
 static int preparer_ecran(Ecran *e) {
     IDXGIDevice *x = NULL; IDXGIAdapter *a = NULL; IDXGIFactory2 *f = NULL; ID3D11Texture2D *t = NULL; HRESULT hr; RECT r; DXGI_SWAP_CHAIN_DESC1 d; double k;
     int i; GetClientRect(e->fen, &r); e->l = max(64, r.right); e->h = max(64, r.bottom);
@@ -229,10 +370,13 @@ static int preparer_ecran(Ecran *e) {
 static void dessiner(Ecran *e) {
     Scene *s = e->scene; ID3D11SamplerState *l[4] = { lissage, lissage, lissage, lissage }; D3D11_VIEWPORT v = { 0, 0, (float)e->l, (float)e->h, 0, 1 }; ID3D11ShaderResourceView *t[4]; static const float nul[4];
     if (!s || !e->cible || !e->constantes) return;
-    e->c.T = (float)temps; ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)e->constantes, 0, NULL, &e->c, 0, 0);
+    e->c.T = (float)temps;
+    if (s->film) { Constantes c = e->c; float x = (float)s->largeur / max(1, s->film->tl), y = (float)s->hauteur / max(1, s->film->th); c.C[0] *= x; c.C[2] *= x; c.C[1] *= y; c.C[3] *= y; c.Q[0] = (float)s->film->plein; c.Q[1] = (float)s->film->vieux; ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)e->constantes, 0, NULL, &c, 0, 0); }
+    else ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)e->constantes, 0, NULL, &e->c, 0, 0);
     ID3D11DeviceContext_PSSetSamplers(ctx, 0, 4, l); ID3D11DeviceContext_RSSetState(ctx, trame);
     ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &e->cible, NULL); ID3D11DeviceContext_RSSetViewports(ctx, 1, &v); ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &e->constantes); ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, &e->constantes);
-    t[0] = NULL; t[1] = s->vues[0]; t[2] = s->vues[1] ? s->vues[1] : s->vues[0]; t[3] = s->vues[2]; ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 4, t);
+    t[0] = NULL; t[1] = s->vues[0]; t[2] = s->vues[1] ? s->vues[1] : s->vues[0]; t[3] = s->vues[2]; if (s->film) { t[0] = s->film->vues[0]; t[1] = s->film->vues[1]; t[2] = t[3] = NULL; }
+    ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 4, t);
     ID3D11DeviceContext_OMSetBlendState(ctx, NULL, nul, 0xffffffff); ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST); ID3D11DeviceContext_VSSetShader(ctx, vs_plein, NULL, 0); ID3D11DeviceContext_PSSetShader(ctx, s->ps, NULL, 0); ID3D11DeviceContext_Draw(ctx, 3, 0);
     if (e->nb && s->vs_grains && s->ps_grains) { ID3D11DeviceContext_OMSetBlendState(ctx, melange, nul, 0xffffffff); ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP); ID3D11DeviceContext_VSSetShader(ctx, s->vs_grains, NULL, 0); ID3D11DeviceContext_PSSetShader(ctx, s->ps_grains, NULL, 0); ID3D11DeviceContext_DrawInstanced(ctx, 4, e->nb, 0, 0); }
 }
@@ -314,27 +458,32 @@ static const wchar_t *raison_pause(void) {
 /* ---------- réglages et icône près de l'horloge ---------- */
 static void lire_reglages(void) {
     wchar_t ch[MAX_PATH]; char *d, *l; chemin(ch, L"%ls\\reglages.txt", dossier); if (!(d = lire(ch, NULL))) return;
-    for (l = strtok(d, "\r\n"); l; l = strtok(NULL, "\r\n")) { int i, v; char s[40]; wchar_t w[40] = { 0 }; if (sscanf(l, "ecran%d = %31s", &i, s) == 2 && i >= 1 && i <= MAX_ECRANS) { MultiByteToWideChar(CP_UTF8, 0, s, -1, w, 32); if (nom_valide(w)) wcscpy(choix[i - 1], w); } else if (sscanf(l, "ips = %d", &v) == 1 && v >= 5 && v <= 60) ips = v; else if (sscanf(l, "sommeil = %d", &v) == 1 && v >= 0) sommeil = v; else if (sscanf(l, "eco = %d", &v) == 1) eco = !!v; }
+    for (l = strtok(d, "\r\n"); l; l = strtok(NULL, "\r\n")) { int i, v; char s[40]; wchar_t w[40] = { 0 }; if (sscanf(l, "ecran%d = %31s", &i, s) == 2 && i >= 1 && i <= MAX_ECRANS) { MultiByteToWideChar(CP_UTF8, 0, s, -1, w, 32); if (nom_valide(w)) wcscpy(choix[i - 1], w); } else if (sscanf(l, "ips = %d", &v) == 1 && v >= 5 && v <= 60) ips = v; else if (sscanf(l, "ips_video = %d", &v) == 1 && v >= 5 && v <= 60) ips_video = v; else if (sscanf(l, "sommeil = %d", &v) == 1 && v >= 0) sommeil = v; else if (sscanf(l, "eco = %d", &v) == 1) eco = !!v; }
     HeapFree(GetProcessHeap(), 0, d);
 }
 static void garder_reglages(void) {
     wchar_t ch[MAX_PATH]; char t[600]; int i, n = 0; HANDLE h; DWORD e; if (mode_fenetre || essai) return;
     n += sprintf(t + n, "# Réglages de CYBEROS Fond. Un fond par écran, écran principal d'abord.\r\n"); for (i = 0; i < MAX_ECRANS; i++) if (choix[i][0]) n += sprintf(t + n, "ecran%d = %ls\r\n", i + 1, choix[i]);
-    n += sprintf(t + n, "ips = %d\r\nsommeil = %d\r\neco = %d\r\n", ips, sommeil, eco);
+    n += sprintf(t + n, "ips = %d\r\nips_video = %d\r\nsommeil = %d\r\neco = %d\r\n", ips, ips_video, sommeil, eco);
     chemin(ch, L"%ls\\reglages.txt", dossier); h = CreateFileW(ch, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { WriteFile(h, t, n, &e, NULL); CloseHandle(h); }
 }
 static void changer(int ec, const wchar_t *cle) { Ecran *e = &ecrans[ec]; Scene *a = e->scene, *n; if (!(n = prendre_scene(cle))) return; e->scene = n; rendre_scene(a); wcscpy(e->cle, cle); cadrer(e); peindre = 1;
     for (ec = 0; ec < nb_ecrans; ec++) wcscpy(choix[ec], ecrans[ec].cle);      /* sinon un écran sans choix prendrait celui du premier */
     garder_reglages(); }
 static void menu(HWND f) {
-    HMENU m = CreatePopupMenu(), s; POINT p; int i, j, r; wchar_t t[120]; static const int V[] = { 10, 15, 30 };
-    for (i = 0; i < nb_ecrans; i++) { s = CreatePopupMenu(); for (j = 0; j < nb_scenes; j++) AppendMenuW(s, MF_STRING | (wcscmp(scenes[j].cle, ecrans[i].cle) ? 0 : MF_CHECKED), 1000 + i * 100 + j, scenes[j].nom); _snwprintf(t, 119, L"Fond de l’écran %d (%d x %d)", i + 1, (int)(ecrans[i].r.right - ecrans[i].r.left), (int)(ecrans[i].r.bottom - ecrans[i].r.top)); AppendMenuW(m, MF_POPUP, (UINT_PTR)s, t); }
-    s = CreatePopupMenu(); for (i = 0; i < 3; i++) { _snwprintf(t, 119, L"%d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips == V[i] ? MF_CHECKED : 0), 10 + i, t); } AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Fluidité");
+    HMENU m = CreatePopupMenu(), s; POINT p; int i, j, r, avant = films_connus; wchar_t t[MAX_PATH]; static const int V[] = { 10, 15, 30 };
+    lister_films();
+    for (i = 0; i < nb_ecrans; i++) { s = CreatePopupMenu(); for (j = 0; j < nb_scenes; j++) { if (j && scenes[j].film && !scenes[j - 1].film) AppendMenuW(s, MF_SEPARATOR, 0, NULL); AppendMenuW(s, MF_STRING | (wcscmp(scenes[j].cle, ecrans[i].cle) ? 0 : MF_CHECKED), 1000 + i * 100 + j, scenes[j].nom); } _snwprintf(t, 119, L"Fond de l’écran %d (%d x %d)", i + 1, (int)(ecrans[i].r.right - ecrans[i].r.left), (int)(ecrans[i].r.bottom - ecrans[i].r.top)); AppendMenuW(m, MF_POPUP, (UINT_PTR)s, t); }
+    AppendMenuW(m, MF_STRING, 24, L"Ajouter mes vidéos (ouvre le dossier)");
+    s = CreatePopupMenu(); for (i = 0; i < 3; i++) { _snwprintf(t, 119, L"Fonds dessinés : %d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips == V[i] ? MF_CHECKED : 0), 10 + i, t); } AppendMenuW(s, MF_SEPARATOR, 0, NULL); for (i = 1; i < 3; i++) { _snwprintf(t, 119, L"Vidéos : %d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips_video == V[i] ? MF_CHECKED : 0), 13 + i, t); } AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Fluidité");
     AppendMenuW(m, MF_STRING | (eco ? MF_CHECKED : 0), 20, L"Image allégée sur les grands écrans"); AppendMenuW(m, MF_STRING | (sommeil ? MF_CHECKED : 0), 21, L"S’endormir après 2 minutes"); AppendMenuW(m, MF_STRING | (pause_voulue ? MF_CHECKED : 0), 22, L"Pause"); AppendMenuW(m, MF_SEPARATOR, 0, NULL); AppendMenuW(m, MF_STRING, 23, L"Quitter");
     GetCursorPos(&p); SetForegroundWindow(f); r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, f, NULL); PostMessageW(f, WM_NULL, 0, 0); DestroyMenu(m);
     if (r >= 1000) { i = (r - 1000) / 100; j = (r - 1000) % 100; if (i < nb_ecrans && j < nb_scenes) changer(i, scenes[j].cle); }
-    else if (r >= 10 && r < 13) ips = V[r - 10]; else if (r == 20) { eco = !eco; refaire = 1; } else if (r == 21) sommeil = sommeil ? 0 : 120; else if (r == 22) pause_voulue = !pause_voulue; else if (r == 23) PostQuitMessage(0);
-    if (r && r != 23 && r != 22) garder_reglages();
+    else if (r >= 10 && r < 13) ips = V[r - 10]; else if (r == 14 || r == 15) ips_video = V[r - 13];
+    else if (r == 24) { chemin(t, L"%ls\\videos", dossier); CreateDirectoryW(t, NULL); ShellExecuteW(NULL, L"open", t, NULL, NULL, SW_SHOWNORMAL); }
+    else if (r == 20) { eco = !eco; refaire = 1; } else if (r == 21) sommeil = sommeil ? 0 : 120; else if (r == 22) pause_voulue = !pause_voulue; else if (r == 23) PostQuitMessage(0);
+    if (r && r != 24 && r != 23 && r != 22) garder_reglages();
+    if (!avant && films_connus) refaire = 3;      /* première vidéo : il faut rouvrir la carte graphique avec le décodage */
 }
 static LRESULT CALLBACK fenetre(HWND f, UINT m, WPARAM w, LPARAM l) {
     if (f == fen_base) {
@@ -380,14 +529,15 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
         /* jamais « ++i » dans max() ou min() : ce sont des macros, qui l'évalueraient deux fois */
         else if (!wcscmp(a[i], L"--essai") && i + 1 < n) { int v = _wtoi(a[++i]); essai = v < 2 ? 2 : v; }
         else if (!wcscmp(a[i], L"--ips") && i + 1 < n) { int v = _wtoi(a[++i]); if (v >= 5 && v <= 60) ips = v; }
+        else if (!wcscmp(a[i], L"--ips-video") && i + 1 < n) { int v = _wtoi(a[++i]); if (v >= 5 && v <= 60) ips_video = v; }
         else if (!wcscmp(a[i], L"--scene") && i + 1 < n) { int k = 0; wchar_t *s = a[++i], *v; for (; s && k < MAX_ECRANS; s = v, k++) { if ((v = wcschr(s, L','))) *v++ = 0; if (nom_valide(s)) wcscpy(choix[k], s); } }
     }
     LocalFree(a);
     if (arret) { HWND f = NULL; while ((f = FindWindowExW(NULL, f, L"CYBEROS Fond base", NULL))) PostMessageW(f, WM_FERMER, 0, 0); return 0; }
     /* l'essai en fenêtre ne prend pas le verrou : il n'empêche pas le vrai fond de démarrer */
     if (!mode_fenetre) { verrou = CreateMutexW(NULL, TRUE, L"Local\\CYBEROS_Fond"); if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(verrou); return 0; } }
-    journal(L"Démarrage"); CoInitializeEx(NULL, COINIT_APARTMENTTHREADED); CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void **)&wic); lister_scenes();
-    if (!wic || !nb_scenes) { journal(L"Aucun fond trouvé dans le dossier scenes"); return 2; }
+    journal(L"Démarrage"); CoInitializeEx(NULL, COINIT_APARTMENTTHREADED); CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void **)&wic); lister_scenes(); lister_films();
+    if (!wic || !nb_scenes) { journal(L"Aucun fond trouvé dans les dossiers scenes et videos"); return 2; }
     memset(&c, 0, sizeof c); c.lpfnWndProc = fenetre; c.hInstance = in; c.lpszClassName = NOM; c.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); RegisterClassW(&c); c.lpszClassName = L"CYBEROS Fond base"; RegisterClassW(&c);
     msg_barre = RegisterWindowMessageW(L"TaskbarCreated"); fen_base = CreateWindowExW(WS_EX_TOOLWINDOW, L"CYBEROS Fond base", NOM, WS_POPUP, 0, 0, 0, 0, NULL, NULL, in, NULL);
     if (mode_fenetre) fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40, 1296, 759, NULL, NULL, in, NULL);
@@ -405,7 +555,7 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
         if (!mode_fenetre && !essai && fen_hote && !IsWindow(fen_hote)) refaire = 2;       /* l'explorateur a redémarré */
         if (app && ID3D11Device_GetDeviceRemovedReason(app) != S_OK) { journal(L"Carte graphique perdue, je recommence"); retirer(); fermer_carte(); refaire = 1; }
         if (refaire) {
-            int r = refaire; refaire = 0; retirer(); Sleep(r == 2 ? 1500 : 400);
+            int r = refaire; refaire = 0; retirer(); if (r == 3) fermer_carte(); Sleep(r == 2 ? 1500 : 400);
             if ((!app && !ouvrir_carte()) || !placer()) {      /* bureau ou pilote pas encore revenu : on réessaie */
                 retirer(); if (essai) { code = 3; break; }
                 muet = 1; Sleep(2000); refaire = 2; continue;
@@ -422,16 +572,29 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
         }
         if (dort) vitesse = 0; else vitesse += (1 - vitesse) * min(1, (t - der) * 3.5);
         temps = fmod(temps + min(.2, t - der) * vitesse, 3600); der = t;
-        pas = dort ? .6 : 1.0 / ips; suivante += pas; if (suivante < t) suivante = t + pas;
         if (!dort || peindre) {                                 /* en pause : une seule image après un changement, pour ne pas rester noir */
-            int k = essai ? tour % 4 : -1; if (k >= 0) chrono_lire(k); if (k >= 0 && !chronos[k].occupe) chrono_debut(k); else k = -1;
-            for (i = 0; i < nb_ecrans; i++) if (peindre || !ecrans[i].cache) dessiner(&ecrans[i]);
+            int k = essai ? tour % 4 : -1, vus = 0; if (k >= 0) chrono_lire(k); if (k >= 0 && !chronos[k].occupe) chrono_debut(k); else k = -1;
+            for (i = 0; i < nb_scenes; i++) if (scenes[i].film) scenes[i].film->neuf = -1;
+            for (i = 0; i < nb_ecrans; i++) {                   /* chaque écran a sa cadence : celle de sa vidéo, ou celle des fonds dessinés */
+                Ecran *e = &ecrans[i]; Film *f = e->scene ? e->scene->film : NULL; pas = periode(e); e->montrer = 0;
+                if (!peindre && (e->cache || t < e->du - .002)) continue;
+                e->du += pas; if (e->du < t || e->du > t + 2 * pas) e->du = t + pas;
+                if (f) { if (f->neuf < 0) { f->neuf = avancer(e->scene, f->der > 0 && !dort ? min(.2, t - f->der) * vitesse : 0); f->der = t; } if (!f->neuf && !peindre) continue; }
+                dessiner(e); e->montrer = 1;
+            }
             if (k >= 0) chrono_fin(k);
-            for (i = 0; i < nb_ecrans; i++) if (peindre || !ecrans[i].cache) IDXGISwapChain1_Present(ecrans[i].chaine, i ? 0 : 1, 0);
-            peindre = 0; images++; tour++;
+            for (i = 0; i < nb_ecrans; i++) if (ecrans[i].montrer) { IDXGISwapChain1_Present(ecrans[i].chaine, vus ? 0 : 1, 0); vus++; }
+            peindre = 0; images += !!vus; tour++;
+            suivante = t + 1; for (i = 0; i < nb_ecrans; i++) if (!ecrans[i].cache && ecrans[i].du < suivante) suivante = ecrans[i].du;
             if (chauffe && horloge() - debut >= 1) { chauffe = 0; debut = horloge(); cpu0 = cpu_s(); images = 0; gpu_ms = 0; gpu_n = 0; }   /* la première seconde ne compte pas */
             else if (essai && !chauffe && horloge() - debut >= essai) { ecrire_mesures(horloge() - debut, images, cpu_s() - cpu0); break; }
-        } else if (++trim == 15) { IDXGIDevice3 *x = NULL; if (SUCCEEDED(ID3D11Device_QueryInterface(app, &IID_IDXGIDevice3, (void **)&x))) { ID3D11DeviceContext_ClearState(ctx); IDXGIDevice3_Trim(x); LIBERER(x); } }
+        } else {
+            suivante = t + .6;
+            if (++trim == 15) {                                 /* 9 secondes de pause : la mémoire est rendue au jeu */
+                IDXGIDevice3 *x = NULL; for (i = 0; i < nb_scenes; i++) if (scenes[i].film) fermer_lecteur(scenes[i].film);
+                if (SUCCEEDED(ID3D11Device_QueryInterface(app, &IID_IDXGIDevice3, (void **)&x))) { ID3D11DeviceContext_ClearState(ctx); IDXGIDevice3_Trim(x); LIBERER(x); }
+            }
+        }
     }
 fin:
     muet = 0; journal(L"Fermeture"); if (icone.cbSize) Shell_NotifyIconW(NIM_DELETE, &icone); if (pn) UnregisterPowerSettingNotification(pn);
