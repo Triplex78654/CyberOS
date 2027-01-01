@@ -1,12 +1,14 @@
-﻿<# CYBEROS, nettoyage niveau 2 : services, tâches, vieux composants et langues inutiles. À passer après le profil Win11Debloat.
+﻿<# CYBEROS, nettoyage niveau 2 : services, tâches et réglages que Windows lance pour rien. À passer après le profil Win11Debloat.
 
    .\niveau2.ps1                          montre ce qui changerait, sans rien toucher
    .\niveau2.ps1 -Appliquer               applique, après avoir noté l'état d'avant
    .\niveau2.ps1 -Annuler                 remet l'état d'avant
    Options : -SansImprimante  -SansRecherche  -SansVeilleProlongee
+             -RetirerComposants   vieux composants et langues inutilisées. Gagne seulement de la place sur le disque,
+                                  et le retour en arrière dépend de Windows Update : il a déjà échoué dans un essai.
 
    Sécurité, mises à jour, Store, services Xbox et anti-triche ne sont jamais touchés. À essayer d'abord sur un Windows jetable. #>
-[CmdletBinding()] param([switch]$Appliquer, [switch]$Annuler, [switch]$SansImprimante, [switch]$SansRecherche, [switch]$SansVeilleProlongee, [string]$Sauvegarde = "$env:ProgramData\CYBEROS\niveau2_avant.json")
+[CmdletBinding()] param([switch]$Appliquer, [switch]$Annuler, [switch]$SansImprimante, [switch]$SansRecherche, [switch]$SansVeilleProlongee, [switch]$RetirerComposants, [string]$Sauvegarde = "$env:ProgramData\CYBEROS\niveau2_avant.json")
 $ErrorActionPreference = 'Stop'
 $liste = Get-Content (Join-Path $PSScriptRoot 'niveau2.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -34,7 +36,7 @@ if ($Annuler) {
 $services = foreach ($s in $liste.services) { if ($s.option -and -not (Get-Variable $s.option -ValueOnly)) { continue }; if ($s.nom -match $INTERDIT) { throw "service protégé : $($s.nom)" }; $d = Depart $s.nom; if ($d -and $d.start -ne 4) { $d | Add-Member role $s.role -PassThru | Add-Member perte $s.perte -PassThru | Add-Member parUtilisateur ([bool]$s.parUtilisateur) -PassThru } }
 $toutes = @(Get-ScheduledTask); $taches = foreach ($t in $liste.taches) { if ($toutes | Where-Object { $_.TaskPath -eq $t.chemin -and $_.TaskName -eq $t.nom -and $_.State -ne 'Disabled' }) { $t } }
 $registre = foreach ($r in $liste.registre) { $a = Lire $r.cle $r.nom; if ($a -ne $r.valeur) { $r | Add-Member avant $a -PassThru -Force } }
-$composants = @(); if ($admin) {
+$composants = @(); if ($RetirerComposants -and $admin) {
   $la = @(Get-WindowsCapability -Online | Where-Object State -eq 'Installed' | ForEach-Object Name); $mes = @(Get-WinUserLanguageList | ForEach-Object LanguageTag) + (Get-WinSystemLocale).Name + (Get-UICulture).Name
   $composants = @(foreach ($n in $la) { if ($liste.composants | Where-Object { $n -like "$($_.prefixe)*" }) { $n } elseif ($n -match '^Language\.(Handwriting|OCR|Speech|TextToSpeech)~~~([^~]+)~' -and $mes -notcontains $Matches[2]) { $n } })
 }
@@ -43,7 +45,7 @@ $veille = $SansVeilleProlongee -and (Lire 'HKLM:\SYSTEM\CurrentControlSet\Contro
 Write-Host "`nServices à couper : $(@($services).Count)"; $services | ForEach-Object { Write-Host "  $($_.nom) : $($_.role). Tu perds : $($_.perte)." }
 Write-Host "Tâches à couper : $(@($taches).Count)"; $taches | ForEach-Object { Write-Host "  $($_.nom) : $($_.role)" }
 Write-Host "Réglages : $(@($registre).Count)"; $registre | ForEach-Object { Write-Host "  $($_.role)" }
-Write-Host "Composants à retirer : $($composants.Count)$(if (-not $admin) { ' (liste visible en administrateur seulement)' })"; $composants | ForEach-Object { Write-Host "  $_" }
+if ($RetirerComposants) { Write-Host "Composants à retirer : $($composants.Count)$(if (-not $admin) { ' (liste visible en administrateur seulement)' })"; $composants | ForEach-Object { Write-Host "  $_" } }
 if ($veille) { Write-Host 'Veille prolongée à couper : libère le fichier hiberfil.sys, démarrage un peu plus long' }
 if (-not $Appliquer) { Write-Host "`nRien n'a été modifié. Ajoute -Appliquer pour le faire."; return }
 

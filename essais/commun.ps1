@@ -37,6 +37,12 @@ function Photo($nom) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i)
   try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$Sortie/$nom.jpg", $JPEG, $QUALITE); Dire "capture $nom ($($b.Width) x $($b.Height))" } catch { Dire "capture $nom impossible : $_" } finally { $g.Dispose(); $i.Dispose() }
 }
+# Part des points de l'écran qui diffèrent entre deux images, en %, sur 1 200 points (40 x 30). Une capture ou une image du projet.
+function Ecart($a, $b, [int]$seuil = 30) {
+  $x, $y = $a, $b | ForEach-Object { $c = if (Test-Path $_) { (Resolve-Path $_).Path } else { "$Sortie/$_.jpg" }; $i = [System.Drawing.Image]::FromFile($c); $m = New-Object System.Drawing.Bitmap $i, 480, 270; $i.Dispose(); $m }
+  $n = 0; foreach ($u in 0..39) { foreach ($v in 0..29) { $p = $x.GetPixel(12 * $u + 6, 9 * $v + 4); $q = $y.GetPixel(12 * $u + 6, 9 * $v + 4); if ([math]::Abs($p.R - $q.R) + [math]::Abs($p.G - $q.G) + [math]::Abs($p.B - $q.B) -gt $seuil) { $n++ } } }
+  $x.Dispose(); $y.Dispose(); [math]::Round($n / 12, 1)
+}
 # Simule une personne devant le PC : sans souris ni clavier, le fond se met en pause au bout de 2 minutes, et c'est voulu
 function Presence { [Ecran]::Bouger(); Start-ThreadJob { while ($true) { [Ecran]::Bouger(); Start-Sleep 10 } } }
 function Degager { try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" } }

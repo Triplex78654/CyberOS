@@ -21,7 +21,7 @@ Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 | [Maquette de l'interface](bureau/) | Une seule page HTML : verre liquide en WebGL2, 11 fonds animés doucement, des gadgets, un panneau de réglages appelé « Atelier » | 56 essais automatiques réussis dans Chromium. Affichage vérifié dans WebKitGTK | Pas essayée sur un vrai iPhone. La musique, les mesures et les machines virtuelles sont simulées |
 | [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 400 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique | Pas essayé sur un PC avec carte graphique, en 4K ou avec plusieurs écrans |
 | [Gadget musique](gadgets/cyberos-musique/) | Une extension pour [DeskGlaze](https://github.com/perfree/deskglaze) : ce que joue Windows, la barre d'avance, les commandes, les paroles | Démarre dans DeskGlaze 0.3.1 sur Windows 11 25H2 | Pas essayée avec Spotify ou un navigateur qui joue |
-| [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches, les vieux composants et les langues inutilisées | Niveau 1 appliqué sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après | Niveau 2 en cours d'essai. Rien n'a été appliqué sur un PC utilisé tous les jours |
+| [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches et les réglages | Les deux niveaux appliqués sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après | Le gain est en cours de mesure sur un Windows 11 complet. Rien n'a été appliqué sur un PC utilisé tous les jours |
 
 ### La maquette
 
@@ -44,9 +44,10 @@ Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 
 Chaque changement tourne sur des Windows jetables prêtés par GitHub. Les chiffres sont sur la page de chaque [essai](https://github.com/Triplex78654/cyberos/actions/workflows/premier-lancement.yml). Premiers résultats, 1er janvier 2027, sans carte graphique :
 
-- **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
+- **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. Il s'arrête complètement (0,00 % du processeur) en plein écran et après 2 minutes sans souris ni clavier, puis il reprend. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
 - **DeskGlaze avec le gadget musique :** 26 Mo de mémoire et 0,16 % d'un cœur au repos (Windows 11 sur ARM).
-- **Nettoyage, niveau 1 :** l'essai à blanc ne change rien. Le vrai passage a pris 44 secondes. Defender, le pare-feu, le contrôle de compte et les mises à jour n'ont pas bougé. Cette image était déjà légère : 4 applis seulement ont été enlevées.
+- **Nettoyage, niveau 1 :** l'essai à blanc ne change rien. Le vrai passage a pris 41 secondes et les 114 valeurs du registre étaient en place. Defender, le pare-feu, le contrôle de compte et les mises à jour n'ont pas bougé. Cette image était déjà légère : 4 applis seulement ont été enlevées.
+- **Nettoyage, niveau 2 :** services, tâches et réglages ont été appliqués puis remis comme avant. Le retrait des vieux composants n'a pas toujours pu être annulé : c'est maintenant une option, coupée au départ.
 
 <!-- ESSAIS-WINDOWS -->
 

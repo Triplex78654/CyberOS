@@ -19,7 +19,9 @@ Dire "`n== Derrière les icônes, essai chronométré"
 $p = Lancer '--scene', 'bus', '--essai', '20'; Start-Sleep 12; Degager; Photo '3_bureau'; $bilan.bureau = Attendre $p 90; Dire "code de sortie : $($bilan.bureau)"; Ranger 'bureau'
 
 Dire "`n== Utilisation normale"
-$p = Lancer '--scene', 'cerisiers'; Start-Sleep 10; $bilan.vivant = -not $p.HasExited; Dire "toujours en marche : $($bilan.vivant)"; Dire ([Ecran]::Couches()); Photo '4_normal'
+$p = Lancer '--scene', 'cerisiers'; Start-Sleep 10; $bilan.vivant = -not $p.HasExited; Dire "toujours en marche : $($bilan.vivant)"; Dire ([Ecran]::Couches()); Photo '4_normal'; Start-Sleep 2; Photo '4_normal_plus_tard'
+$bilan.visible = Ecart '1_avant' '4_normal'; $bilan.fidele = 100 - (Ecart "$Moteur/scenes/cerisiers/fond.jpg" '4_normal' 90); $bilan.bouge = Ecart '4_normal' '4_normal_plus_tard' 12
+Dire "image : $($bilan.visible) % de l'écran a changé, $($bilan.fidele) % des points ressemblent au fond choisi, $($bilan.bouge) % ont bougé en 2 secondes"
 $bilan.normal = @(Cout 'cyberos_fond', 'dwm' 20); Tableau $bilan.normal; Dire 'Sans carte graphique, le processeur dessine tout : ce chiffre ne vaut pas pour un vrai PC.'
 
 Dire "`n== Plein écran : le fond doit se mettre en pause"
@@ -35,8 +37,9 @@ Dire "`n== Personne devant le PC pendant 2 minutes"
 Stop-Job $presence; Start-Sleep 132; $bilan.absence = @(Cout 'cyberos_fond' 8); Tableau $bilan.absence; $presence = Presence; Start-Sleep 4; $bilan.retour = @(Cout 'cyberos_fond' 6); Dire 'après le retour de la souris :'; Tableau $bilan.retour
 
 Dire "`n== Arrêt"
-[void](Attendre (Lancer '--arret') 15); $bilan.arret = $p.WaitForExit(10000); Dire "fermé proprement : $($bilan.arret)"; Start-Sleep 2; Photo '7_apres_arret'; Ranger 'normal'
+[void](Attendre (Lancer '--arret') 15); $bilan.arret = $p.WaitForExit(10000); Dire "fermé proprement : $($bilan.arret)"; Start-Sleep 2; Photo '7_apres_arret'; $bilan.remis = Ecart '1_avant' '7_apres_arret'; Dire "le bureau d'avant est revenu : $($bilan.remis) % de différence"; Ranger 'normal'
 $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8
 $pauses = $bilan.pleinEcran[0].processeur -lt 3 -and $bilan.absence[0].processeur -lt 3 -and $bilan.normal[0].processeur -gt 3 -and $bilan.reprise[0].processeur -gt 3 -and $bilan.retour[0].processeur -gt 3; Dire "pauses et reprises correctes : $pauses"; Stop-Job $presence
-if (-not $pauses -or $bilan.fenetre -ne 0 -or $bilan.bureau -ne 0 -or -not $bilan.vivant -or -not $bilan.apresExplorateur -or -not $bilan.arret) { Dire 'AU MOINS UN ESSAI A ÉCHOUÉ'; exit 1 }
+$image = $bilan.visible -gt 50 -and $bilan.fidele -gt 70 -and $bilan.bouge -gt 0.3 -and $bilan.remis -lt 8; Dire "image correcte : $image"
+if (-not $pauses -or -not $image -or $bilan.fenetre -ne 0 -or $bilan.bureau -ne 0 -or -not $bilan.vivant -or -not $bilan.apresExplorateur -or -not $bilan.arret) { Dire 'AU MOINS UN ESSAI A ÉCHOUÉ'; exit 1 }
 Dire 'Tous les essais du moteur sont passés.'
