@@ -20,7 +20,7 @@ State on 1 January 2027.
 |---|---|---|---|
 | [Interface mockup](bureau/) | One HTML page: liquid glass in WebGL2, 11 slowly animated wallpapers, widgets, a settings panel called "Atelier" | 56 automated checks passed in Chromium. Display checked in WebKitGTK | Not tried on a real iPhone. Music, system readings and virtual machines are simulated |
 | [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 400 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card | Not tried on a PC with a graphics card, in 4K or with several screens |
-| [Music widget](gadgets/cyberos-musique/) | An extension for [DeskGlaze](https://github.com/perfree/deskglaze): what Windows is playing, progress bar, controls, lyrics | Starts inside DeskGlaze 0.3.1 on Windows 11 25H2 | Not tried with Spotify or a browser playing |
+| [Music widget](gadgets/cyberos-musique/) | An extension for [DeskGlaze](https://github.com/perfree/deskglaze): what Windows is playing, progress bar, controls, lyrics | Shows the current song and its lyrics inside DeskGlaze 0.3.1 on Windows 11 25H2, with a test player | Not tried with Spotify or a browser playing. Buttons and dragging not tried on a real Windows |
 | [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks and settings | Both levels applied on a throwaway Windows 11 25H2. Security settings were the same before and after | The gain is being measured on a full Windows 11. Nothing has been applied to a PC in daily use |
 
 ### The mockup
@@ -44,8 +44,8 @@ State on 1 January 2027.
 
 Every change runs on throwaway Windows machines lent by GitHub. The figures are on the page of each [run](https://github.com/Triplex78654/cyberos/actions/workflows/premier-lancement.yml). First results, 1 January 2027, without a graphics card:
 
-- **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. It stops completely (0.00 % of the processor) in full screen and after 2 minutes without input, then resumes. Its graphics cost cannot be judged there, because the processor draws everything.
-- **DeskGlaze with the music widget:** 26 MB of memory and 0.16 % of one core at rest (Windows 11 on ARM).
+- **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. The test compares the screen with the chosen wallpaper: 96 % of the points match. It stops completely (0.00 % of the processor) in full screen and after 2 minutes without input, then resumes. Its graphics cost cannot be judged there, because the processor draws everything.
+- **DeskGlaze with the music widget:** the test reads the screen and finds the song, the artist and the right line of lyrics. About 32 MB of memory and 0.5 % of one core while a song plays (Windows 11 on ARM).
 - **Cleanup, level 1:** the dry run changes nothing. The real run took 41 seconds and all 114 registry values were in place. Defender, the firewall, User Account Control and updates did not change. That image was already lean, so only 4 apps were removed.
 - **Cleanup, level 2:** services, tasks and settings were applied and then restored. Removing old components could not always be undone, so it is now an option that is off by default.
 

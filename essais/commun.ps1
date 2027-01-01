@@ -55,7 +55,7 @@ function Presence { [Ecran]::Bouger(); Start-ThreadJob { while ($true) { [Ecran]
 # Sur un Windows neuf, l'écran de confidentialité de Microsoft recouvre tout : on le ferme, sinon les captures ne montrent que lui
 function Ouvrir-Bureau {
   $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'DisablePrivacyExperience' 1 -Type DWord
-  Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 4; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
+  Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 6; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
 }
 function Degager { try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" } }
 # Temps de processeur dépensé par des programmes pendant quelques secondes, en % d'un cœur, et mémoire privée
