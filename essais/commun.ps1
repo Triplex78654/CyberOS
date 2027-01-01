@@ -70,6 +70,8 @@ function Ouvrir-Bureau {
   Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 6; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
 }
 function Degager([int]$calme = 1) {
+  # la machine d'essai ouvre parfois toute seule une fenêtre « wsl.exe » qui demande une mise à jour
+  Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue
   # fermer un message peut en ouvrir un autre : on recommence jusqu'à ce que le bureau reste libre
   $libre = 0; foreach ($i in 1..12) { $n = 0; foreach ($t in 'Performance Options', 'Options de performances', 'System Properties', 'Propriétés système') { if ([Ecran]::Fermer($t)) { Dire "message de Windows fermé : $t"; $n++ } }; if ($n) { $libre = 0; Start-Sleep 2 } else { if (++$libre -ge $calme) { break }; Start-Sleep 2 } }
   try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" }

@@ -65,7 +65,7 @@ Dire "`n== Personne devant le PC pendant 2 minutes"
 Stop-Job $presence; Start-Sleep 132; $bilan.absence = @(Cout 'cyberos_fond' 8); Tableau $bilan.absence; $presence = Presence; Start-Sleep 4; $bilan.retour = @(Cout 'cyberos_fond' 6); Dire 'après le retour de la souris :'; Tableau $bilan.retour
 
 Dire "`n== Arrêt"
-[void](Attendre (Lancer '--arret') 15); $bilan.arret = $p.WaitForExit(10000); Dire "fermé proprement : $($bilan.arret)"; Start-Sleep 2; Degager; Photo '7_apres_arret'; $bilan.remis = Ecart '1_avant' '7_apres_arret'; Dire "le bureau d'avant est revenu : $($bilan.remis) % de différence"; Ranger 'normal'
+[void](Attendre (Lancer '--arret') 15); $bilan.arret = $p.WaitForExit(10000); Dire "fermé proprement : $($bilan.arret)"; Start-Sleep 2; foreach ($i in 1..4) { Degager 2; Photo '7_apres_arret'; $bilan.remis = Ecart '1_avant' '7_apres_arret'; if ($bilan.remis -lt 8) { break }; Dire "    $($bilan.remis) % de différence, fenêtres : $([Ecran]::Fenetres())"; Start-Sleep 5 }; Dire "le bureau d'avant est revenu : $($bilan.remis) % de différence"; Ranger 'normal'
 if ($bilan.remis -ge 8) { Dire 'ce qui diffère (# = différent) :'; Carte '1_avant' '7_apres_arret'; Dire "fenêtres visibles : $([Ecran]::Fenetres())"; foreach ($n in '1_avant', '6_explorateur', '7_apres_arret') { Dire "texte lu sur $n : $(Lire $n)" } }
 $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8
 $pauses = $bilan.pleinEcran[0].processeur -lt 3 -and $bilan.absence[0].processeur -lt 3 -and $bilan.normal[0].processeur -gt 3 -and $bilan.reprise[0].processeur -gt 3 -and $bilan.retour[0].processeur -gt 3; Dire "pauses et reprises correctes : $pauses"; Stop-Job $presence
