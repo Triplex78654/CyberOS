@@ -88,15 +88,28 @@ Mesuré dans une machine virtuelle le 1er janvier 2027 : Windows 11 Entreprise 2
 
 | État | Programmes | Services | Mémoire réservée | Démarrage |
 |---|---|---|---|---|
-| Windows neuf | 134 | 89 | 1 942 Mo | 21,8 s |
-| Niveau 1 | 121 | 85 | 1 638 Mo | 24,8 s |
-| Niveaux 1 et 2 | 118 | 82 | 1 613 Mo | 21,7 s |
+| Windows neuf, 1re mesure | 135 | 89 | 1 966 Mo | 28,1 s |
+| Windows neuf, 2e mesure | 141 | 91 | 2 022 Mo | 25,4 s |
+| Niveau 1 | 121 | 85 | 1 631 Mo | 32,0 s |
+| Niveaux 1 et 2 | 118 | 82 | 1 639 Mo | 31,0 s |
+| Les deux, sans impression ni index de recherche | 115 | 79 | 1 585 Mo | 26,0 s |
+| Et sans OneDrive ni applis en arrière-plan | 114 | 79 | 1 552 Mo | 26,7 s |
 
-- Presque tout le gain vient du niveau 1. Le niveau 2 ajoute peu.
-- Le démarrage ne change pas. Les 24,8 s du niveau 1 sont une seule mesure, au premier redémarrage après les changements.
-- Windows neuf et « niveaux 1 et 2 » ont été mesurés deux fois ; le tableau donne la seconde mesure. Les deux différaient de 97 Mo, puis de 5 Mo.
-- « Mémoire réservée » : ce que Windows et les programmes ont demandé, même s'ils ne s'en servent pas encore.
-- Ce qui reste surtout en mémoire : Defender, environ 280 Mo. Il reste actif exprès.
+- **Le niveau 1 fait presque tout le gain :** au moins 330 Mo et 14 programmes en moins.
+- **Le niveau 2 ne fait pas gagner de mémoire mesurable.** Il arrête 3 services et 6 tâches : il sert à la vie privée, pas à la vitesse.
+- **Les options gagnent un peu :** environ 50 Mo sans impression ni index, puis environ 30 Mo sans OneDrive ni applis en arrière-plan. Une seule mesure chacune.
+- **Le démarrage ne change pas de façon mesurable :** entre 25 et 32 s, sans ordre clair.
+- Un premier essai, sur une autre machine de GitHub, montre la même chose : 1 942 Mo, puis 1 638, puis 1 613. Deux mesures du même état s'écartent de 5 à 97 Mo.
+- « Mémoire réservée » : ce que Windows et les programmes ont demandé, même s'ils ne s'en servent pas encore. Ce qui reste est surtout Defender, environ 270 Mo, et il reste actif exprès.
+- Le niveau 2 a été mesuré en version 1.1. La version 1.2 laisse en place PcaSvc et TrkWks, que la 1.1 coupait sans gain mesurable.
+
+### Serveurs qui contrôlent les PC
+
+Des serveurs de jeu demandent parfois un partage d'écran, et vérifient que des services de Windows tournent. [Pika Network](https://support.pika-network.net/articles/screenshare-info) (Minecraft) peut sanctionner un joueur si PcaSvc, SysMain ou DPS sont coupés. [NEXT RP](https://next-rp-29.gitbook.io/next-rp/suporte/processos-interrompidos) (FiveM) fait aussi remettre en marche DiagTrack, le service de diagnostic que le niveau 1 coupe.
+
+- Le nettoyage laisse PcaSvc, SysMain et DPS en place.
+- `niveau2.ps1 -Appliquer -PourControles` remet DiagTrack. Il n'envoie alors que le minimum permis.
+- `verifier.ps1` signale ces services s'ils sont coupés.
 
 <!-- ESSAIS-WINDOWS -->
 
@@ -170,7 +183,7 @@ Tu peux écrire en français ou en anglais. Les règles et les détails sont dan
 
 1. Poser le moteur derrière les icônes de vrais PC, avec des cartes graphiques différentes et plusieurs écrans.
 2. Ajouter les gadgets système et notes pour DeskGlaze.
-3. Mesurer les options du nettoyage (impression, recherche, OneDrive, applis en arrière-plan) dans la même machine virtuelle.
+3. Essayer le nettoyage sur l'édition Famille de Windows 11 : il a été mesuré sur l'édition Entreprise.
 4. Mesurer le coût du verre et des gadgets.
 5. Traduire l'interface en anglais.
 

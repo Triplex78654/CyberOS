@@ -78,6 +78,10 @@ if ($dg) {
 }
 $mp = Get-MpComputerStatus; if ($mp) { if ($mp.RealTimeProtectionEnabled) { Noter 'Anti-triche' 'Defender' 'bien' 'protection en temps réel active' } else { Noter 'Anti-triche' 'Defender' 'info' 'protection en temps réel coupée' 'Normal si tu as un autre antivirus.' } }
 
+# --- services que des serveurs de jeu (RP, Minecraft) regardent pendant un contrôle de PC : coupés, ils peuvent passer pour une façon de cacher quelque chose
+$coupes = @(foreach ($s in 'PcaSvc', 'DPS', 'SysMain', 'DiagTrack', 'EventLog', 'bam', 'DusmSvc', 'Schedule') { if ((Valeur "HKLM:\SYSTEM\CurrentControlSet\Services\$s" 'Start') -eq 4) { $s } })
+if ($coupes.Count) { Noter 'Anti-triche' 'Contrôles de PC' 'à voir' "services coupés : $($coupes -join ', ')" 'Des serveurs de jeu les vérifient pendant un partage d''écran. Seulement utile si tu joues sur un serveur qui fait ces contrôles.' } else { Noter 'Anti-triche' 'Contrôles de PC' 'bien' 'les services que des serveurs vérifient ne sont pas coupés' }
+
 # --- résultat
 $COULEUR = @{ 'bien' = 'Green'; 'à voir' = 'Yellow'; 'inconnu' = 'DarkGray'; 'info' = 'Gray' }
 Write-Host "`nCYBEROS, vérification du PC. Rien n'a été modifié."

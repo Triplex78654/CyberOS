@@ -88,14 +88,28 @@ Measured in a virtual machine on 1 January 2027: Windows 11 Enterprise 26H2 in F
 
 | State | Programs | Services | Committed memory | Start-up |
 |---|---|---|---|---|
-| New Windows | 134 | 89 | 1,942 MB | 21.8 s |
-| Level 1 | 121 | 85 | 1,638 MB | 24.8 s |
-| Levels 1 and 2 | 118 | 82 | 1,613 MB | 21.7 s |
+| New Windows, 1st measurement | 135 | 89 | 1,966 MB | 28.1 s |
+| New Windows, 2nd measurement | 141 | 91 | 2,022 MB | 25.4 s |
+| Level 1 | 121 | 85 | 1,631 MB | 32.0 s |
+| Levels 1 and 2 | 118 | 82 | 1,639 MB | 31.0 s |
+| Both, without printing or the search index | 115 | 79 | 1,585 MB | 26.0 s |
+| Also without OneDrive or background Store apps | 114 | 79 | 1,552 MB | 26.7 s |
 
-- Nearly all the gain comes from level 1. Level 2 adds little.
-- Start-up does not change. The 24.8 s for level 1 is a single measurement, on the first restart after the changes.
-- New Windows and "levels 1 and 2" were measured twice; the table gives the second figure. The two differed by 97 MB, then by 5 MB.
-- What is left in memory is mostly Defender, about 280 MB. It stays on deliberately.
+- **Level 1 brings nearly all the gain:** at least 330 MB and 14 programs less.
+- **Level 2 saves no measurable memory.** It stops 3 services and 6 scheduled tasks: it is there for privacy, not for speed.
+- **The options save a little:** about 50 MB without printing and the index, then about 30 MB without OneDrive and background apps. One measurement each.
+- **Start-up does not change in a measurable way:** between 25 and 32 s, in no clear order.
+- An earlier run, on another GitHub machine, shows the same: 1,942 MB, then 1,638, then 1,613. Two measurements of the same state differ by 5 to 97 MB.
+- What is left in memory is mostly Defender, about 270 MB. It stays on deliberately.
+- Level 2 was measured in version 1.1. Version 1.2 leaves PcaSvc and TrkWks alone: version 1.1 turned them off for no measurable gain.
+
+### Servers that inspect PCs
+
+Some game servers ask for a screen share and check that certain Windows services are running. [Pika Network](https://support.pika-network.net/articles/screenshare-info) (Minecraft) can punish a player if PcaSvc, SysMain or DPS are turned off. [NEXT RP](https://next-rp-29.gitbook.io/next-rp/suporte/processos-interrompidos) (FiveM) also has players turn DiagTrack back on, the diagnostic service that level 1 turns off.
+
+- The cleanup leaves PcaSvc, SysMain and DPS alone.
+- `niveau2.ps1 -Appliquer -PourControles` turns DiagTrack back on. It then sends only the minimum Windows allows.
+- `verifier.ps1` reports these services if they are turned off.
 
 <!-- ESSAIS-WINDOWS -->
 
@@ -169,7 +183,7 @@ You can write in English or French. Rules and details are in [CONTRIBUTING.md](C
 
 1. Place the engine behind the icons of real PCs, with different graphics cards and several screens.
 2. Add system and notes widgets for DeskGlaze.
-3. Measure the cleanup options (printing, search, OneDrive, background apps) in the same virtual machine.
+3. Try the cleanup on the Home edition of Windows 11: it was measured on Enterprise.
 4. Measure the cost of the glass and the widgets.
 5. Translate the interface into English.
 

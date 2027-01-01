@@ -17,6 +17,8 @@ niveau2.json                    la liste, avec le rôle de chaque élément et c
 niveau2.ps1                     montre (sans option), applique (-Appliquer) ou annule (-Annuler)
 
 La liste des services suit celle de Microsoft pour Windows client. Ceux que Microsoft déconseille de couper restent.
+Le niveau 2 n'a pas fait gagner de mémoire mesurable : il sert à la vie privée, pas à la vitesse.
+-PourControles remet le service de diagnostic, si tu joues sur un serveur qui contrôle les PC par partage d'écran.
 Defender, pare-feu, mises à jour, Store, services Xbox et anti-triche ne sont jamais touchés.
 Les vieux composants et les langues inutilisées partent seulement avec -RetirerComposants : cela gagne de la place,
 pas de la vitesse, et Windows n'a pas toujours pu les réinstaller (4 échecs sur 5 dans l'essai du 1er janvier 2027).

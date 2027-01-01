@@ -1,20 +1,19 @@
 {
- "version": "1.1",
+ "version": "1.2",
  "source": "Liste de Microsoft pour Windows client : https://learn.microsoft.com/windows/iot/iot-enterprise/optimize/services",
  "services": [
-  { "nom": "DiagTrack", "avis": "Microsoft : peut être désactivé", "role": "Envoie les données de diagnostic à Microsoft", "perte": "Les succès de quelques anciens jeux Xbox Live peuvent ne plus se débloquer" },
+  { "nom": "DiagTrack", "saufSi": "PourControles", "avis": "Microsoft : peut être désactivé", "role": "Envoie les données de diagnostic à Microsoft", "perte": "Les succès de quelques anciens jeux Xbox Live peuvent ne plus se débloquer" },
   { "nom": "whesvc", "avis": "Hors de la liste de Microsoft (service plus récent)", "role": "Surveille la charge, la chaleur et la batterie pour garder des traces de diagnostic", "perte": "Rien de visible sur un PC fixe" },
   { "nom": "MapsBroker", "avis": "Microsoft : peut être désactivé", "role": "Cartes téléchargées pour l'appli Cartes", "perte": "Cartes hors connexion" },
-  { "nom": "PcaSvc", "avis": "Microsoft : peut être désactivé", "role": "Assistant de compatibilité des vieux programmes", "perte": "Windows ne propose plus tout seul un mode de compatibilité" },
-  { "nom": "TrkWks", "avis": "Microsoft : peut être désactivé", "role": "Suit les raccourcis vers des fichiers déplacés", "perte": "Un raccourci vers un fichier déplacé peut ne plus le retrouver" },
   { "nom": "OneSyncSvc", "parUtilisateur": true, "avis": "Microsoft : peut être désactivé", "role": "Synchronise courrier, contacts et calendrier des anciennes applis de Windows", "perte": "Cette synchronisation-là seulement" },
   { "nom": "Spooler", "option": "SansImprimante", "avis": "Microsoft : peut être désactivé", "role": "Impression", "perte": "Plus aucune impression, PDF compris" },
   { "nom": "WSearch", "option": "SansRecherche", "avis": "Gain à mesurer", "role": "Index des fichiers pour la recherche", "perte": "Recherche de fichiers plus lente dans le menu Démarrer" }
  ],
  "remettre": [
-  {"nom": "WerSvc", "start": 3, "role": "Rapports d'erreurs : le niveau 1 coupe ce service, et Microsoft le déconseille. Il repasse en manuel"}
+  {"nom": "WerSvc", "start": 3, "role": "Rapports d'erreurs : le niveau 1 coupe ce service, et Microsoft le déconseille. Il repasse en manuel"},
+  {"nom": "DiagTrack", "start": 2, "option": "PourControles", "role": "Diagnostic : le niveau 1 coupe ce service, mais des serveurs de jeu vérifient qu'il tourne pendant un contrôle de PC. Il revient, et n'envoie que le minimum permis"}
  ],
- "gardes": "SysMain, WerSvc, DPS, DoSvc, DusmSvc et WpnUserService restent actifs : Microsoft déconseille de les couper. CDPSvc aussi : l'éclairage nocturne et des réglages rapides en dépendent.",
+ "gardes": "SysMain, WerSvc, DPS, DoSvc, DusmSvc et WpnUserService restent actifs : Microsoft déconseille de les couper. CDPSvc aussi : l'éclairage nocturne et des réglages rapides en dépendent. PcaSvc et TrkWks aussi, depuis la version 1.2 : les couper n'a rien fait gagner de mesurable. PcaSvc aide les vieux jeux, et des serveurs de jeu vérifient qu'il n'est pas coupé.",
  "taches": [
   { "chemin": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "nom": "DmClient", "role": "Demandes d'avis" },
   { "chemin": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "nom": "DmClientOnScenarioDownload", "role": "Demandes d'avis" },
