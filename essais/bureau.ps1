@@ -15,7 +15,7 @@ Set-Content "$cfg/lyrics/Atelier 204 - Néon lent.lrc" -Encoding utf8 -Value '[0
 function Regler-Bureau([string[]]$plus) { Set-Content "$cfg/config.ini" -Encoding utf8 -Value (@('lang=6', 'update=0', 'admin=0', 'own_toasts=0', 'tray_host=0', 'plugin=cyberos-musique') + $plus) }
 function Fermer { Start-Process $exe '--quit'; Start-Sleep 6; if (Get-Process deskglaze -ErrorAction SilentlyContinue) { Dire 'DeskGlaze ne s''est pas fermé tout seul'; Stop-Process -Name deskglaze -Force; Start-Sleep 2 } }
 
-$bilan = [ordered]@{}; Degager; $bilan.repos = Cout 'dwm' 10
+$bilan = [ordered]@{}; Ouvrir-Bureau; Degager; $bilan.repos = Cout 'dwm' 10
 $j = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\jouer.ps1", '-Duree', '400'; $presence = Presence
 foreach ($n in 1..30) { Start-Sleep 1; if (Test-Path "$env:TEMP\jouer.txt") { break } }; Dire "lecteur d'essai : $(Get-Content "$env:TEMP\jouer.txt" -ErrorAction SilentlyContinue)"
 

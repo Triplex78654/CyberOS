@@ -20,6 +20,13 @@ public static class Ecran {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string n);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr f);
   [DllImport("user32.dll")] static extern bool EnumWindows(Rappel r, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr f, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr f, out RECT r);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr f, int a, out int v, int n);
+  struct RECT { public int g, h, d, b; }
+  // Les grandes fenêtres visibles, pour savoir ce qui cache le bureau
+  public static string Fenetres() { var s = new StringBuilder(); var t = new StringBuilder(256); var c = new StringBuilder(256);
+    EnumWindows((f, p) => { RECT r; int cache; if (IsWindowVisible(f) && GetWindowRect(f, out r) && r.d - r.g > 300 && r.b - r.h > 200 && (DwmGetWindowAttribute(f, 14, out cache, 4) != 0 || cache == 0)) { GetWindowText(f, t, 256); GetClassName(f, c, 256); s.Append("[" + c + "] " + t + " " + (r.d - r.g) + "x" + (r.b - r.h) + " ; "); } return true; }, IntPtr.Zero); return s.ToString(); }
   public static string Regler(int l, int h) { var d = new DEVMODE(); d.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)); if (!EnumDisplaySettings(null, -1, ref d)) return "mode illisible";
     d.dmPelsWidth = l; d.dmPelsHeight = h; d.dmFields = 0x180000; return "code " + ChangeDisplaySettings(ref d, 0); }
   // Les couches du bureau, de haut en bas : on vérifie que le fond est bien sous les icônes
@@ -45,6 +52,11 @@ function Ecart($a, $b, [int]$seuil = 30) {
 }
 # Simule une personne devant le PC : sans souris ni clavier, le fond se met en pause au bout de 2 minutes, et c'est voulu
 function Presence { [Ecran]::Bouger(); Start-ThreadJob { while ($true) { [Ecran]::Bouger(); Start-Sleep 10 } } }
+# Sur un Windows neuf, l'écran de confidentialité de Microsoft recouvre tout : on le ferme, sinon les captures ne montrent que lui
+function Ouvrir-Bureau {
+  $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'DisablePrivacyExperience' 1 -Type DWord
+  Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 4; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
+}
 function Degager { try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" } }
 # Temps de processeur dépensé par des programmes pendant quelques secondes, en % d'un cœur, et mémoire privée
 function Cout([string[]]$noms, [int]$secondes) {

@@ -36,7 +36,7 @@ function Debloat([string[]]$plus) { $a = @('-NoProfile', '-ExecutionPolicy', 'By
 $dossier = Join-Path ([IO.Path]::GetTempPath()) 'Win11Debloat'; git clone -q --depth 1 --branch $VERSION https://github.com/Raphire/Win11Debloat $dossier
 if ((git -C $dossier rev-parse HEAD) -ne $EMPREINTE) { throw 'Win11Debloat : ce n''est pas la version vérifiée' }; Dire "Win11Debloat $VERSION, version vérifiée"
 Start-Sleep 20; $avant = Etat; $secu1 = Securite; $reg1 = Registre; Dire "avant : $($reg1.bonnes) valeurs déjà en place, $($reg1.manquantes.Count) à changer"
-Degager; [System.Windows.Forms.SendKeys]::SendWait('^{ESC}'); Start-Sleep 5; Photo 'n1_demarrer_avant'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Ouvrir-Bureau; Degager; [System.Windows.Forms.SendKeys]::SendWait('^{ESC}'); Start-Sleep 5; Photo 'n1_demarrer_avant'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 
 Dire "`n== À blanc (-WhatIf)"; Debloat '-WhatIf' | Set-Content "$Sortie/nettoyage_a_blanc.txt" -Encoding utf8; $regB = Registre; $appB = (Etat).applis
 Dire "après l'essai à blanc : $($regB.bonnes) valeurs en place (avant : $($reg1.bonnes)), $appB applis (avant : $($avant.applis))"; $blanc = $regB.bonnes -eq $reg1.bonnes -and $appB -eq $avant.applis; Dire "rien n'a changé : $blanc"
