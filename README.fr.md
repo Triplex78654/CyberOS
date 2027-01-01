@@ -42,11 +42,11 @@ Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 
 ### Essais sur un vrai Windows
 
-Chaque changement tourne sur des Windows jetables prêtés par GitHub. Les chiffres sont sur la page de chaque [essai](https://github.com/Triplex78654/cyberos/actions/workflows/premier-lancement.yml). Premiers résultats, 1er janvier 2027, sans carte graphique :
+Chaque changement tourne sur des Windows jetables prêtés par GitHub. Les chiffres sont sur la page de chaque [essai](https://github.com/Triplex78654/CyberOS/actions/workflows/premier-lancement.yml). Premiers résultats, 1er janvier 2027, sans carte graphique :
 
-- **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. L'essai compare l'écran au fond choisi : 96 % des points correspondent. Il s'arrête complètement (0,00 % du processeur) en plein écran et après 2 minutes sans souris ni clavier, puis il reprend. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
+- **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. L'essai compare l'écran au fond choisi : 95 % des points correspondent sur Windows Server 2025 et 88 % sur Windows 11. Une fois fermé, l'ancien bureau est revenu. Il s'arrête complètement (0,00 % du processeur) en plein écran et après 2 minutes sans souris ni clavier, puis il reprend. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
 - **DeskGlaze avec le gadget musique :** l'essai lit l'écran et y retrouve le morceau, l'artiste et la bonne phrase de paroles. Environ 32 Mo de mémoire et 0,5 % d'un cœur pendant un morceau (Windows 11 sur ARM).
-- **Nettoyage, niveau 1 :** l'essai à blanc ne change rien. Le vrai passage a pris 41 secondes et les 114 valeurs du registre étaient en place. Defender, le pare-feu, le contrôle de compte et les mises à jour n'ont pas bougé. Cette image était déjà légère : 4 applis seulement ont été enlevées.
+- **Nettoyage, niveau 1 :** l'essai à blanc ne change rien. Le vrai passage prend une minute environ et les 114 valeurs du registre sont en place. Defender, le pare-feu, le contrôle de compte et les mises à jour n'ont pas bougé. Cette image était déjà légère : 4 ou 5 applis seulement ont été enlevées.
 - **Nettoyage, niveau 2 :** services, tâches et réglages ont été appliqués puis remis comme avant. Le retrait des vieux composants n'a pas toujours pu être annulé : c'est maintenant une option, coupée au départ.
 
 <!-- ESSAIS-WINDOWS -->
@@ -91,8 +91,8 @@ Le coût du verre et des gadgets n'a **pas été mesuré**. Le moteur Windows n'
 
 ## Comment aider
 
-- **Essaie sur ton PC.** NVIDIA, Intel ou AMD, un écran ou plusieurs : chaque retour sert. Utilise le [formulaire d'essai](https://github.com/Triplex78654/cyberos/issues/new/choose).
-- **Prends une tâche** marquée [help wanted](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Certaines portent [good first issue](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+- **Essaie sur ton PC.** NVIDIA, Intel ou AMD, un écran ou plusieurs : chaque retour sert. Utilise le [formulaire d'essai](https://github.com/Triplex78654/CyberOS/issues/new/choose).
+- **Prends une tâche** marquée [help wanted](https://github.com/Triplex78654/CyberOS/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Certaines portent [good first issue](https://github.com/Triplex78654/CyberOS/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 - **Envoie une idée ou un bug.**
 
 Tu peux écrire en français ou en anglais. Les règles et les détails sont dans [CONTRIBUTING.md](CONTRIBUTING.md#en-français).

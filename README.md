@@ -42,11 +42,11 @@ State on 1 January 2027.
 
 ### Tests on a real Windows
 
-Every change runs on throwaway Windows machines lent by GitHub. The figures are on the page of each [run](https://github.com/Triplex78654/cyberos/actions/workflows/premier-lancement.yml). First results, 1 January 2027, without a graphics card:
+Every change runs on throwaway Windows machines lent by GitHub. The figures are on the page of each [run](https://github.com/Triplex78654/CyberOS/actions/workflows/premier-lancement.yml). First results, 1 January 2027, without a graphics card:
 
-- **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. The test compares the screen with the chosen wallpaper: 96 % of the points match. It stops completely (0.00 % of the processor) in full screen and after 2 minutes without input, then resumes. Its graphics cost cannot be judged there, because the processor draws everything.
+- **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. The test compares the screen with the chosen wallpaper: 95 % of the points match on Windows Server 2025, and 88 % on Windows 11. Once closed, the old desktop is back. It stops completely (0.00 % of the processor) in full screen and after 2 minutes without input, then resumes. Its graphics cost cannot be judged there, because the processor draws everything.
 - **DeskGlaze with the music widget:** the test reads the screen and finds the song, the artist and the right line of lyrics. About 32 MB of memory and 0.5 % of one core while a song plays (Windows 11 on ARM).
-- **Cleanup, level 1:** the dry run changes nothing. The real run took 41 seconds and all 114 registry values were in place. Defender, the firewall, User Account Control and updates did not change. That image was already lean, so only 4 apps were removed.
+- **Cleanup, level 1:** the dry run changes nothing. The real run takes about a minute and all 114 registry values are in place. Defender, the firewall, User Account Control and updates did not change. That image was already lean, so only 4 or 5 apps were removed.
 - **Cleanup, level 2:** services, tasks and settings were applied and then restored. Removing old components could not always be undone, so it is now an option that is off by default.
 
 <!-- ESSAIS-WINDOWS -->
@@ -91,8 +91,8 @@ The cost of the glass and of the widgets has **not been measured**. The Windows 
 
 ## How to help
 
-- **Test on your PC.** NVIDIA, Intel or AMD, one screen or several: every report is useful. Use the [test form](https://github.com/Triplex78654/cyberos/issues/new/choose).
-- **Pick a task** labelled [help wanted](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Some are marked [good first issue](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+- **Test on your PC.** NVIDIA, Intel or AMD, one screen or several: every report is useful. Use the [test form](https://github.com/Triplex78654/CyberOS/issues/new/choose).
+- **Pick a task** labelled [help wanted](https://github.com/Triplex78654/CyberOS/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Some are marked [good first issue](https://github.com/Triplex78654/CyberOS/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 - **Send an idea or a bug.**
 
 You can write in English or French. Rules and details are in [CONTRIBUTING.md](CONTRIBUTING.md).
