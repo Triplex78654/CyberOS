@@ -24,9 +24,12 @@ public static class Ecran {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr f, out RECT r);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr f, int a, out int v, int n);
   struct RECT { public int g, h, d, b; }
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr f, uint m, IntPtr w, IntPtr l);
+  // Ferme un message de Windows posé par-dessus le bureau : « réduire toutes les fenêtres » ne touche pas aux messages
+  public static int Fermer(string titre) { int n = 0; var t = new StringBuilder(256); EnumWindows((f, p) => { if (IsWindowVisible(f)) { GetWindowText(f, t, 256); if (t.ToString() == titre) { PostMessage(f, 0x10, IntPtr.Zero, IntPtr.Zero); n++; } } return true; }, IntPtr.Zero); return n; }
   // Les grandes fenêtres visibles, pour savoir ce qui cache le bureau
   public static string Fenetres() { var s = new StringBuilder(); var t = new StringBuilder(256); var c = new StringBuilder(256);
-    EnumWindows((f, p) => { RECT r; int cache; if (IsWindowVisible(f) && GetWindowRect(f, out r) && r.d - r.g > 300 && r.b - r.h > 200 && (DwmGetWindowAttribute(f, 14, out cache, 4) != 0 || cache == 0)) { GetWindowText(f, t, 256); GetClassName(f, c, 256); s.Append("[" + c + "] " + t + " " + (r.d - r.g) + "x" + (r.b - r.h) + " ; "); } return true; }, IntPtr.Zero); return s.ToString(); }
+    EnumWindows((f, p) => { RECT r; int cache; if (IsWindowVisible(f) && GetWindowRect(f, out r) && r.d - r.g > 200 && r.b - r.h > 100 && (DwmGetWindowAttribute(f, 14, out cache, 4) != 0 || cache == 0)) { GetWindowText(f, t, 256); GetClassName(f, c, 256); s.Append("[" + c + "] " + t + " " + (r.d - r.g) + "x" + (r.b - r.h) + " ; "); } return true; }, IntPtr.Zero); return s.ToString(); }
   public static string Regler(int l, int h) { var d = new DEVMODE(); d.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)); if (!EnumDisplaySettings(null, -1, ref d)) return "mode illisible";
     d.dmPelsWidth = l; d.dmPelsHeight = h; d.dmFields = 0x180000; return "code " + ChangeDisplaySettings(ref d, 0); }
   // Les couches du bureau, de haut en bas : on vérifie que le fond est bien sous les icônes
@@ -57,7 +60,17 @@ function Ouvrir-Bureau {
   $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'DisablePrivacyExperience' 1 -Type DWord
   Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 6; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
 }
-function Degager { try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" } }
+function Degager {
+  foreach ($t in 'System Properties', 'Propriétés système') { if ([Ecran]::Fermer($t)) { Dire "message de Windows fermé : $t"; Start-Sleep 2 } }
+  try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" }
+}
+# Le texte visible sur une capture, et la carte de ce qui diffère entre deux captures : pour comprendre un essai raté sans voir l'image
+function Lire($nom) { @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\lire_ecran.ps1" -Image "$Sortie\$nom.jpg" 2>&1 | ForEach-Object { "$_" }) -join ' | ' }
+function Carte($a, $b, [int]$seuil = 30) {
+  $x, $y = $a, $b | ForEach-Object { $i = [System.Drawing.Image]::FromFile("$Sortie/$_.jpg"); $m = New-Object System.Drawing.Bitmap $i, 480, 270; $i.Dispose(); $m }
+  foreach ($v in 0..14) { Dire ('    ' + (-join (0..47 | ForEach-Object { $p = $x.GetPixel(10 * $_ + 5, 18 * $v + 9); $q = $y.GetPixel(10 * $_ + 5, 18 * $v + 9); if ([math]::Abs($p.R - $q.R) + [math]::Abs($p.G - $q.G) + [math]::Abs($p.B - $q.B) -gt $seuil) { '#' } else { '.' } }))) }
+  $x.Dispose(); $y.Dispose()
+}
 # Temps de processeur dépensé par des programmes pendant quelques secondes, en % d'un cœur, et mémoire privée
 function Cout([string[]]$noms, [int]$secondes) {
   $lire = { param($n) $p = @(Get-Process -Name $n -ErrorAction SilentlyContinue); [pscustomobject]@{ t = ($p | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum; m = ($p | Measure-Object PrivateMemorySize64 -Sum).Sum; n = $p.Count } }

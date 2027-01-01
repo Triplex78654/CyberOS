@@ -21,12 +21,12 @@ foreach ($n in 1..30) { Start-Sleep 1; if (Test-Path "$env:TEMP\jouer.txt") { br
 
 Dire "`n== Le gadget seul"; Regler-Bureau 'dock=0', 'bar=0', 'hide_taskbar=0'
 Start-Process $exe; Start-Sleep 18; Degager; $bilan.gadgetVivant = [bool](Get-Process deskglaze -ErrorAction SilentlyContinue); Dire "DeskGlaze en marche : $($bilan.gadgetVivant)"; Photo 'b1_gadget'
-$lu = @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\lire_ecran.ps1" -Image "$Sortie\b1_gadget.jpg" 2>&1 | ForEach-Object { "$_" }); Dire "texte lu à l'écran : $($lu -join ' | ')"; $bilan.gadgetLisible = ($lu -join ' ') -match 'Musique et paroles' -and ($lu -join ' ') -match 'Atelier 204'; Dire "le gadget montre le morceau : $($bilan.gadgetLisible)"
+$lu = Lire 'b1_gadget'; Dire "texte lu à l'écran : $lu"; $bilan.gadgetLisible = $lu -match 'Musique et paroles' -and $lu -match 'Atelier 204'; Dire "le gadget montre le morceau : $($bilan.gadgetLisible)"
 $bilan.gadget = @(Cout 'deskglaze', 'dwm' 20); Tableau $bilan.gadget; Fermer
 
 Dire "`n== Bureau complet : fond animé, barre, Dock en verre liquide, gadget"; Regler-Bureau 'dock=1', 'bar=1', 'hide_taskbar=1', 'style=1', 'bar_style=1', 'live_wallpaper=1'
 $f = Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--scene', 'cerisiers' -WorkingDirectory $Moteur -PassThru; Start-Sleep 6; Start-Process $exe; Start-Sleep 20; Degager; Photo 'b2_bureau_complet'
-$lu = @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\lire_ecran.ps1" -Image "$Sortie\b2_bureau_complet.jpg" 2>&1 | ForEach-Object { "$_" }); Dire "texte lu à l'écran : $($lu -join ' | ')"; Dire "fond visible : $(100 - (Ecart "$Moteur/scenes/cerisiers/fond.jpg" 'b2_bureau_complet' 90)) % des points ressemblent au fond choisi"
+Dire "texte lu à l'écran : $(Lire 'b2_bureau_complet')"; Dire "fond visible : $(100 - (Ecart "$Moteur/scenes/cerisiers/fond.jpg" 'b2_bureau_complet' 90)) % des points ressemblent au fond choisi"
 $bilan.complet = @(Cout 'cyberos_fond', 'deskglaze', 'dwm' 20); Tableau $bilan.complet; $bilan.completVivant = -not $f.HasExited -and [bool](Get-Process deskglaze -ErrorAction SilentlyContinue)
 Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--arret' -WorkingDirectory $Moteur; Start-Sleep 3; Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--scene', 'bus' -WorkingDirectory $Moteur; Start-Sleep 8; Photo 'b3_autre_fond'
 Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--arret' -WorkingDirectory $Moteur; Fermer; if (-not $j.HasExited) { Stop-Process -Id $j.Id -Force }; Start-Sleep 3; Photo 'b4_remis_comme_avant'
