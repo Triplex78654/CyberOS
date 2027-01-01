@@ -30,13 +30,15 @@ Dire "`n== Mes fonds : image animée"
 function Fermer { Attendre (Lancer '--arret') 15 | Out-Null; [void]$p.WaitForExit(10000) }
 function Couleur($nom, $fx, $fy) { $i = [System.Drawing.Image]::FromFile("$Sortie/$nom.jpg"); $m = New-Object System.Drawing.Bitmap $i; $c = $m.GetPixel([int]($fx * $m.Width), [int]($fy * $m.Height)); $i.Dispose(); $m.Dispose(); , @($c.R, $c.G, $c.B) }
 function Couleurs($nom, $miroir) { $n = 0; foreach ($x in @(0.42, 0.25, 200, 40, 60), @(0.58, 0.25, 40, 170, 80), @(0.42, 0.72, 40, 70, 200), @(0.58, 0.72, 210, 170, 40)) { $c = Couleur $nom $(if ($miroir) { 1 - $x[0] } else { $x[0] }) $x[1]; $d = [math]::Abs($c[0] - $x[2]) + [math]::Abs($c[1] - $x[3]) + [math]::Abs($c[2] - $x[4]); Dire "    attendu $($x[2]),$($x[3]),$($x[4]) ; vu $($c -join ',')"; if ($d -lt 36) { $n++ } }; $n }
+# Une fenêtre de Windows peut passer devant juste au moment de la capture : trois essais avant de conclure
+function Voir($nom, $miroir) { foreach ($i in 1..3) { Degager | Out-Null; Photo $nom | Out-Null; $v = Couleurs $nom $miroir; if ($v -eq 4) { break }; Dire "    essai $i : $v sur 4, fenêtres : $([Ecran]::Fenetres())"; Start-Sleep 4 }; $v }
 Fermer; New-Item -ItemType Directory -Force "$Moteur/mes-fonds" | Out-Null; Copy-Item "$PSScriptRoot/fonds/*.jpg" "$Moteur/mes-fonds"
 $p = Lancer '--scene', 'essai-anime'; Start-Sleep 10; Degager; Photo '4_anime'; Start-Sleep 2; Photo '4_anime_plus_tard'
 $bilan.animeFidele = 100 - (Ecart "$PSScriptRoot/fonds/Essai-anime.jpg" '4_anime' 90); $bilan.animeBouge = Ecart '4_anime' '4_anime_plus_tard' 12; $bilan.animeBonne = $bilan.animeFidele -gt 70 -and $bilan.animeBouge -gt 0.3 -and -not $p.HasExited
 Dire "image animée : $($bilan.animeFidele) % des points ressemblent à l'image, $($bilan.animeBouge) % ont bougé en 2 secondes, correcte : $($bilan.animeBonne)"; if (-not $bilan.animeBonne) { Carte "$PSScriptRoot/fonds/Essai-anime.jpg" '4_anime' 90 }; Fermer
 
 Dire "`n== Mes fonds : photo de téléphone couchée, image fixe"
-$p = Lancer '--scene', 'essai-photo'; Start-Sleep 8; Degager; Photo '4_photo'; $bilan.photoCouleurs = Couleurs '4_photo'; $bilan.photo = @(Cout 'cyberos_fond' 10); Tableau $bilan.photo
+$p = Lancer '--scene', 'essai-photo'; Start-Sleep 8; $bilan.photoCouleurs = Voir '4_photo'; $bilan.photo = @(Cout 'cyberos_fond' 10); Tableau $bilan.photo
 $bilan.photoBonne = $bilan.photoCouleurs -eq 4 -and $bilan.photo[0].processeur -lt 1; Dire "photo redressée : $($bilan.photoCouleurs) couleurs à leur place sur 4, $($bilan.photo[0].processeur) % d'un cœur, correcte : $($bilan.photoBonne)"; Fermer
 
 Dire "`n== Mes fonds : ajouter une vidéo par le menu"
@@ -46,16 +48,16 @@ $p = Lancer '--scene', 'cerisiers'; Start-Sleep 8; [void][Ecran]::Menu(); Start-
 [Ecran]::Touche(0x0D); Start-Sleep 5; Photo '4_choisir'; Dire "fichier à ajouter : $([Ecran]::Choisir('Ajouter un fond', $video))"; Start-Sleep 9
 $bilan.menuCopie = Test-Path "$Moteur/mes-fonds/Ma vidéo d'essai.mp4"; $reglage = @(Get-Content "$Moteur/reglages.txt" -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^ecran1' }); Dire "copiée dans mes-fonds : $($bilan.menuCopie) ; réglage gardé : $reglage"
 if (-not $bilan.menuCopie) { Dire "le menu n'a pas répondu : la vidéo est posée à la main"; Fermer; Copy-Item $video "$Moteur/mes-fonds"; $p = Lancer '--scene', 'ma-vid-o-d-essai'; Start-Sleep 9 }
-Degager; Photo '4_video'; Start-Sleep 1; Photo '4_video_plus_tard'; $bilan.videoCouleurs = Couleurs '4_video'
-$bilan.videoBouge = Ecart '4_video' '4_video_plus_tard' 40; Dire "vidéo : $($bilan.videoCouleurs) couleurs justes sur 4, $($bilan.videoBouge) % de l'écran a bougé en 1 seconde, après 3 boucles ou plus"
+$bilan.videoCouleurs = Voir '4_video'; Photo '4_video_plus_tard'
+$bilan.videoBouge = Ecart '4_video' '4_video_plus_tard' 40; Dire "vidéo : $($bilan.videoCouleurs) couleurs justes sur 4, $($bilan.videoBouge) % de l'écran a bougé entre deux captures, après 3 boucles ou plus"
 $bilan.video = @(Cout 'cyberos_fond' 15); Tableau $bilan.video; $bilan.videoBonne = $bilan.videoCouleurs -eq 4 -and $bilan.videoBouge -gt 0.3 -and -not $p.HasExited; Dire "vidéo correcte : $($bilan.videoBonne)"
 if (-not $bilan.videoBonne) { Dire "texte lu : $(Lire '4_video')"; Ranger 'video' }
 
 Dire "`n== Mes fonds : copie 1080p pour un écran de cette taille, puis copie abîmée"
 # La copie est l'image en miroir : si l'écran la montre, c'est bien la copie qui est lue, et pas l'originale.
 Fermer; New-Item -ItemType Directory -Force "$Moteur/mes-fonds/1080p" | Out-Null; $copie = "$Moteur/mes-fonds/1080p/Ma vidéo d'essai.mp4"; Copy-Item "$PSScriptRoot/video/copie.mp4" $copie
-$p = Lancer '--scene', 'ma-vid-o-d-essai'; Start-Sleep 9; Degager; Photo '4_copie'; $bilan.copieCouleurs = Couleurs '4_copie' $true; Fermer
-Set-Content $copie 'pas une vidéo'; $p = Lancer '--scene', 'ma-vid-o-d-essai'; Start-Sleep 9; Degager; Photo '4_copie_abimee'; $bilan.copieAbimee = Couleurs '4_copie_abimee'
+$p = Lancer '--scene', 'ma-vid-o-d-essai'; Start-Sleep 9; $bilan.copieCouleurs = Voir '4_copie' $true; Fermer
+Set-Content $copie 'pas une vidéo'; $p = Lancer '--scene', 'ma-vid-o-d-essai'; Start-Sleep 9; $bilan.copieAbimee = Voir '4_copie_abimee'
 $bilan.copieBonne = $bilan.copieCouleurs -eq 4 -and $bilan.copieAbimee -eq 4; Dire "copie lue : $($bilan.copieCouleurs) couleurs justes sur 4 ; copie abîmée, l'originale revient : $($bilan.copieAbimee) sur 4 ; correct : $($bilan.copieBonne)"; if (-not $bilan.copieBonne) { Ranger 'copie' }
 Fermer; Remove-Item "$Moteur/mes-fonds" -Recurse -Force; Remove-Item "$Moteur/reglages.txt" -ErrorAction SilentlyContinue; $p = Lancer '--scene', 'cerisiers'; Start-Sleep 8
 
