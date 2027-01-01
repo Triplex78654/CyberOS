@@ -19,7 +19,7 @@ State on 1 January 2027.
 | Part | What it is | Works | Not done or not tried |
 |---|---|---|---|
 | [Interface mockup](bureau/) | One HTML page: liquid glass in WebGL2, 11 slowly animated wallpapers, widgets, a settings panel called "Atelier" | 56 automated checks passed in Chromium. Display checked in WebKitGTK | Not tried on a real iPhone. Music, system readings and virtual machines are simulated |
-| [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 700 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card. Also plays your own videos and pictures | Not tried on a PC with a graphics card, in 4K or with several screens |
+| [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 700 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card. Also plays your own videos and pictures. Measured with a real graphics card, in 1080p and 4K, inside a window | Not yet placed behind the icons of a PC in daily use, nor shown on two screens at once |
 | [Animate a picture](animateur/) | A web page that animates a still picture: sky, leaves, water, lights, mist, rain, petals, snow | Finds the sky and the lights, lets you correct them with a brush, saves an ordinary .jpg that the engine can animate. Tried in Chromium | Not tried on a real phone |
 | [Music widget](gadgets/cyberos-musique/) | An extension for [DeskGlaze](https://github.com/perfree/deskglaze): what Windows is playing, progress bar, controls, lyrics | Shows the current song and its lyrics inside DeskGlaze 0.3.1 on Windows 11 25H2, with a test player | Not tried with Spotify or a browser playing. Buttons and dragging not tried on a real Windows |
 | [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks and settings | Both levels applied on a throwaway Windows 11 25H2. Security settings were the same before and after. In a virtual machine: 330 MB of memory and 16 programs less | Nothing has been applied to a PC in daily use. No FPS gain is measured or promised |
@@ -50,6 +50,8 @@ Click the engine's icon near the clock, then **Fond de l'écran > Ajouter un fon
 - an animated picture, made with the tool below.
 
 Files are copied to the `mes-fonds` folder next to the program.
+
+A 4K video on a 1080p screen? Put a 1080p copy with the same name in `mes-fonds/1080p`: screens of 1200 lines or fewer play that copy. The power stays the same, but the engine uses about 210 MB of memory less.
 
 ### Animate a picture
 
@@ -118,16 +120,36 @@ To try the other parts, read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Measurements
 
-Animated wallpaper only, in a browser.
+### The engine, with a real graphics card
 
-Conditions: Radeon RX 6750 XT, 2560 × 1440, 15 frames per second, measured with the graphics card timer, card otherwise idle.
+Measured on 1 January 2027 on a PC in daily use: Radeon RX 6750 XT, Ryzen 7 5800X, Windows 11 26H2, one 1080p screen at 240 Hz and one 4K screen at 60 Hz. The wallpaper fills a maximised window on the 1080p screen.
+
+| Wallpaper | Card power | 3D engine | Video chip | Memory |
+|---|---|---|---|---|
+| Desktop alone, without the engine | 32.5 W | | | |
+| Still picture | 32.3 W | 0.0 % | 0 % | 114 MB |
+| Drawn wallpaper, 15 frames per second | 34.0 W | 1.9 % | 0 % | 97 MB |
+| 1080p video, 30 frames per second | 36.0 W | 1.2 % | 16 % | 137 MB |
+| 4K video, 30 frames per second | 35.9 W | 2.1 % | 41 % | 347 MB |
+
+- **A still picture costs nothing.** A drawn wallpaper adds about 1.5 W, a video about 3.5 W. On the 4K screen the power figures are the same to within 0.3 W.
+- **The size of the video does not change the power.** It changes the memory and the work of the video chip.
+- **The processor** stays under 3.5 % of a single core.
+- The card runs at very low speed during these tests, which inflates the percentages. Watts say more about the real cost.
+- The power comes from AMD's driver, read four times a second for 8 seconds. One measurement per wallpaper. The desktop alone, measured before and after, varies by 0.1 W.
+
+To measure yours, run `mesurer.ps1`, next to the engine. It changes no setting.
+
+### The mockup, in a browser
+
+Animated wallpaper only. Conditions: Radeon RX 6750 XT, 2560 × 1440, 15 frames per second, measured with the graphics card timer, card otherwise idle.
 
 | Three different wallpapers | Share of the graphics card |
 |---|---|
 | Before optimisation | 1.24 %, 1.56 %, 2.18 % |
 | After optimisation | 0.64 %, 0.75 %, 0.81 % |
 
-The cost of the glass and of the widgets has **not been measured**. The Windows engine has no measurement with a graphics card yet.
+The cost of the glass and of the widgets has **not been measured**.
 
 ## What it does not do
 
@@ -145,7 +167,7 @@ You can write in English or French. Rules and details are in [CONTRIBUTING.md](C
 
 ## Roadmap
 
-1. Run the engine on real PCs with different graphics cards and several screens.
+1. Place the engine behind the icons of real PCs, with different graphics cards and several screens.
 2. Add system and notes widgets for DeskGlaze.
 3. Measure the cleanup options (printing, search, OneDrive, background apps) in the same virtual machine.
 4. Measure the cost of the glass and the widgets.

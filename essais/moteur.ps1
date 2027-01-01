@@ -29,7 +29,7 @@ Dire "`n== Mes fonds : image animée"
 # Trois fichiers à nous : une image animée sortie de l'outil « Animer une image », une photo couchée de quatre couleurs, une vidéo de 3 secondes avec les mêmes couleurs et un carré blanc qui traverse.
 function Fermer { Attendre (Lancer '--arret') 15 | Out-Null; [void]$p.WaitForExit(10000) }
 function Couleur($nom, $fx, $fy) { $i = [System.Drawing.Image]::FromFile("$Sortie/$nom.jpg"); $m = New-Object System.Drawing.Bitmap $i; $c = $m.GetPixel([int]($fx * $m.Width), [int]($fy * $m.Height)); $i.Dispose(); $m.Dispose(); , @($c.R, $c.G, $c.B) }
-function Couleurs($nom) { $n = 0; foreach ($x in @(0.42, 0.25, 200, 40, 60), @(0.58, 0.25, 40, 170, 80), @(0.42, 0.72, 40, 70, 200), @(0.58, 0.72, 210, 170, 40)) { $c = Couleur $nom $x[0] $x[1]; $d = [math]::Abs($c[0] - $x[2]) + [math]::Abs($c[1] - $x[3]) + [math]::Abs($c[2] - $x[4]); Dire "    attendu $($x[2]),$($x[3]),$($x[4]) ; vu $($c -join ',')"; if ($d -lt 36) { $n++ } }; $n }
+function Couleurs($nom, $miroir) { $n = 0; foreach ($x in @(0.42, 0.25, 200, 40, 60), @(0.58, 0.25, 40, 170, 80), @(0.42, 0.72, 40, 70, 200), @(0.58, 0.72, 210, 170, 40)) { $c = Couleur $nom $(if ($miroir) { 1 - $x[0] } else { $x[0] }) $x[1]; $d = [math]::Abs($c[0] - $x[2]) + [math]::Abs($c[1] - $x[3]) + [math]::Abs($c[2] - $x[4]); Dire "    attendu $($x[2]),$($x[3]),$($x[4]) ; vu $($c -join ',')"; if ($d -lt 36) { $n++ } }; $n }
 Fermer; New-Item -ItemType Directory -Force "$Moteur/mes-fonds" | Out-Null; Copy-Item "$PSScriptRoot/fonds/*.jpg" "$Moteur/mes-fonds"
 $p = Lancer '--scene', 'essai-anime'; Start-Sleep 10; Degager; Photo '4_anime'; Start-Sleep 2; Photo '4_anime_plus_tard'
 $bilan.animeFidele = 100 - (Ecart "$PSScriptRoot/fonds/Essai-anime.jpg" '4_anime' 90); $bilan.animeBouge = Ecart '4_anime' '4_anime_plus_tard' 12; $bilan.animeBonne = $bilan.animeFidele -gt 70 -and $bilan.animeBouge -gt 0.3 -and -not $p.HasExited
@@ -50,6 +50,13 @@ Degager; Photo '4_video'; Start-Sleep 1; Photo '4_video_plus_tard'; $bilan.video
 $bilan.videoBouge = Ecart '4_video' '4_video_plus_tard' 40; Dire "vidéo : $($bilan.videoCouleurs) couleurs justes sur 4, $($bilan.videoBouge) % de l'écran a bougé en 1 seconde, après 3 boucles ou plus"
 $bilan.video = @(Cout 'cyberos_fond' 15); Tableau $bilan.video; $bilan.videoBonne = $bilan.videoCouleurs -eq 4 -and $bilan.videoBouge -gt 0.3 -and -not $p.HasExited; Dire "vidéo correcte : $($bilan.videoBonne)"
 if (-not $bilan.videoBonne) { Dire "texte lu : $(Lire '4_video')"; Ranger 'video' }
+
+Dire "`n== Mes fonds : copie 1080p pour un écran de cette taille, puis copie abîmée"
+# La copie est l'image en miroir : si l'écran la montre, c'est bien la copie qui est lue, et pas l'originale.
+Fermer; New-Item -ItemType Directory -Force "$Moteur/mes-fonds/1080p" | Out-Null; $copie = "$Moteur/mes-fonds/1080p/Ma vidéo d'essai.mp4"; Copy-Item "$PSScriptRoot/video/copie.mp4" $copie
+$p = Lancer '--scene', 'ma-vid-o-d-essai'; Start-Sleep 9; Degager; Photo '4_copie'; $bilan.copieCouleurs = Couleurs '4_copie' $true; Fermer
+Set-Content $copie 'pas une vidéo'; $p = Lancer '--scene', 'ma-vid-o-d-essai'; Start-Sleep 9; Degager; Photo '4_copie_abimee'; $bilan.copieAbimee = Couleurs '4_copie_abimee'
+$bilan.copieBonne = $bilan.copieCouleurs -eq 4 -and $bilan.copieAbimee -eq 4; Dire "copie lue : $($bilan.copieCouleurs) couleurs justes sur 4 ; copie abîmée, l'originale revient : $($bilan.copieAbimee) sur 4 ; correct : $($bilan.copieBonne)"; if (-not $bilan.copieBonne) { Ranger 'copie' }
 Fermer; Remove-Item "$Moteur/mes-fonds" -Recurse -Force; Remove-Item "$Moteur/reglages.txt" -ErrorAction SilentlyContinue; $p = Lancer '--scene', 'cerisiers'; Start-Sleep 8
 
 Dire "`n== Plein écran : le fond doit se mettre en pause"
@@ -70,5 +77,5 @@ if ($bilan.remis -ge 8) { Dire 'ce qui diffère (# = différent) :'; Carte '1_av
 $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8
 $pauses = $bilan.pleinEcran[0].processeur -lt 3 -and $bilan.absence[0].processeur -lt 3 -and $bilan.normal[0].processeur -gt 3 -and $bilan.reprise[0].processeur -gt 3 -and $bilan.retour[0].processeur -gt 3; Dire "pauses et reprises correctes : $pauses"; Stop-Job $presence
 $image = $bilan.visible -gt 50 -and $bilan.fidele -gt 70 -and $bilan.bouge -gt 0.3 -and $bilan.remis -lt 8; Dire "image correcte : $image"
-if (-not $pauses -or -not $image -or -not $bilan.animeBonne -or -not $bilan.photoBonne -or -not $bilan.menuCopie -or -not $bilan.videoBonne -or $bilan.fenetre -ne 0 -or $bilan.bureau -ne 0 -or -not $bilan.vivant -or -not $bilan.apresExplorateur -or -not $bilan.arret) { Dire 'AU MOINS UN ESSAI A ÉCHOUÉ'; exit 1 }
+if (-not $pauses -or -not $image -or -not $bilan.animeBonne -or -not $bilan.photoBonne -or -not $bilan.menuCopie -or -not $bilan.videoBonne -or -not $bilan.copieBonne -or $bilan.fenetre -ne 0 -or $bilan.bureau -ne 0 -or -not $bilan.vivant -or -not $bilan.apresExplorateur -or -not $bilan.arret) { Dire 'AU MOINS UN ESSAI A ÉCHOUÉ'; exit 1 }
 Dire 'Tous les essais du moteur sont passés.'

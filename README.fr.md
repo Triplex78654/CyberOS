@@ -19,7 +19,7 @@ Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 | Partie | Ce que c'est | Ce qui marche | Ce qui manque ou n'est pas essayé |
 |---|---|---|---|
 | [Maquette de l'interface](bureau/) | Une seule page HTML : verre liquide en WebGL2, 11 fonds animés doucement, des gadgets, un panneau de réglages appelé « Atelier » | 56 essais automatiques réussis dans Chromium. Affichage vérifié dans WebKitGTK | Pas essayée sur un vrai iPhone. La musique, les mesures et les machines virtuelles sont simulées |
-| [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 700 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique. Lit aussi tes vidéos et tes images | Pas essayé sur un PC avec carte graphique, en 4K ou avec plusieurs écrans |
+| [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 700 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique. Lit aussi tes vidéos et tes images. Mesuré avec une vraie carte graphique, en 1080p et en 4K, dans une fenêtre | Pas encore posé derrière les icônes d'un PC de tous les jours, ni affiché sur deux écrans à la fois |
 | [Animer une image](animateur/) | Une page web qui anime une image fixe : ciel, feuilles, eau, lumières, brume, pluie, pétales, neige | Trouve le ciel et les lumières, se corrige au pinceau, enregistre un .jpg normal que le moteur sait animer. Essayé dans Chromium | Pas essayé sur un vrai téléphone |
 | [Gadget musique](gadgets/cyberos-musique/) | Une extension pour [DeskGlaze](https://github.com/perfree/deskglaze) : ce que joue Windows, la barre d'avance, les commandes, les paroles | Montre le morceau en cours et ses paroles dans DeskGlaze 0.3.1 sur Windows 11 25H2, avec un lecteur d'essai | Pas essayée avec Spotify ou un navigateur qui joue. Boutons et déplacement pas essayés sur un vrai Windows |
 | [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches et les réglages | Les deux niveaux appliqués sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après. Dans une machine virtuelle : 330 Mo de mémoire et 16 programmes en moins | Rien n'a été appliqué sur un PC utilisé tous les jours. Aucun gain de FPS n'est mesuré ni promis |
@@ -50,6 +50,8 @@ Clique sur l'icône du moteur, près de l'horloge, puis **Fond de l'écran > Ajo
 - une image animée, faite avec l'outil ci-dessous.
 
 Les fichiers sont copiés dans le dossier `mes-fonds`, à côté du programme.
+
+Vidéo 4K et écran 1080p ? Range une copie 1080p du même nom dans `mes-fonds/1080p` : les écrans de 1200 lignes au plus lisent cette copie. La puissance reste la même, mais le moteur prend environ 210 Mo de mémoire en moins.
 
 ### Animer une image
 
@@ -119,16 +121,36 @@ Pour essayer les autres parties, lis d'abord [CONTRIBUTING.md](CONTRIBUTING.md#e
 
 ## Mesures
 
-Fond animé seul, dans un navigateur.
+### Le moteur, avec une vraie carte graphique
 
-Conditions : Radeon RX 6750 XT, 2560 × 1440, 15 images par seconde, mesure au minuteur de la carte graphique, carte au repos.
+Mesuré le 1er janvier 2027 sur un PC de tous les jours : Radeon RX 6750 XT, Ryzen 7 5800X, Windows 11 26H2, un écran 1080p à 240 Hz et un écran 4K à 60 Hz. Le fond remplit une fenêtre agrandie sur l'écran 1080p.
+
+| Fond | Puissance de la carte | Moteur 3D | Puce vidéo | Mémoire |
+|---|---|---|---|---|
+| Bureau seul, sans le moteur | 32,5 W | | | |
+| Image fixe | 32,3 W | 0,0 % | 0 % | 114 Mo |
+| Fond dessiné, 15 images par seconde | 34,0 W | 1,9 % | 0 % | 97 Mo |
+| Vidéo 1080p, 30 images par seconde | 36,0 W | 1,2 % | 16 % | 137 Mo |
+| Vidéo 4K, 30 images par seconde | 35,9 W | 2,1 % | 41 % | 347 Mo |
+
+- **Une image fixe ne coûte rien.** Un fond dessiné ajoute environ 1,5 W, une vidéo environ 3,5 W. Sur l'écran 4K, les puissances sont les mêmes à 0,3 W près.
+- **La taille de la vidéo ne change pas la puissance.** Elle change la mémoire et le travail de la puce vidéo.
+- **Le processeur** reste sous 3,5 % d'un seul cœur.
+- La carte tourne au ralenti pendant ces mesures, et cela gonfle les pourcentages. Les watts disent mieux ce que le fond coûte.
+- La puissance vient du pilote d'AMD, lu quatre fois par seconde pendant 8 secondes. Une seule mesure par fond. Le bureau seul, mesuré avant et après, varie de 0,1 W.
+
+Pour mesurer le tien, lance `mesurer.ps1`, à côté du moteur. Il ne règle rien.
+
+### La maquette, dans un navigateur
+
+Fond animé seul. Conditions : Radeon RX 6750 XT, 2560 × 1440, 15 images par seconde, mesure au minuteur de la carte graphique, carte au repos.
 
 | Trois fonds différents | Part de la carte graphique |
 |---|---|
 | Avant optimisation | 1,24 %, 1,56 %, 2,18 % |
 | Après optimisation | 0,64 %, 0,75 %, 0,81 % |
 
-Le coût du verre et des gadgets n'a **pas été mesuré**. Le moteur Windows n'a pas encore de mesure avec une carte graphique.
+Le coût du verre et des gadgets n'a **pas été mesuré**.
 
 ## Ce que le projet ne fait pas
 
@@ -146,7 +168,7 @@ Tu peux écrire en français ou en anglais. Les règles et les détails sont dan
 
 ## Feuille de route
 
-1. Faire tourner le moteur sur de vrais PC, avec des cartes graphiques différentes et plusieurs écrans.
+1. Poser le moteur derrière les icônes de vrais PC, avec des cartes graphiques différentes et plusieurs écrans.
 2. Ajouter les gadgets système et notes pour DeskGlaze.
 3. Mesurer les options du nettoyage (impression, recherche, OneDrive, applis en arrière-plan) dans la même machine virtuelle.
 4. Mesurer le coût du verre et des gadgets.

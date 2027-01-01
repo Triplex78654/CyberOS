@@ -78,8 +78,8 @@ jobs:
       - shell: pwsh
         run: |
           New-Item -ItemType Directory -Force fabrique/mes-fonds | Out-Null; Copy-Item essais/fonds/*.jpg fabrique/mes-fonds
-          $t = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File fabrique/mesurer.ps1 -Secondes 8 2>&1 | Out-String).Trim(); $t; Get-Content fabrique/mesures/mesures.json -Encoding utf8
-          $n = @((Get-Content fabrique/mesures/mesures.json -Raw -Encoding utf8 | ConvertFrom-Json).fonds).Count; "$n fonds mesurés"; if ($n -ne 5) { exit 1 }
+          $t = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File fabrique/mesurer.ps1 -Secondes 8 2>&1 | Out-String).Trim(); $t; Get-Content fabrique/mesures/mesures_ecran1.json -Encoding utf8
+          $n = @((Get-Content fabrique/mesures/mesures_ecran1.json -Raw -Encoding utf8 | ConvertFrom-Json).fonds).Count; "$n fonds mesurés"; if ($n -ne 5) { exit 1 }
   bureau:
     name: Bureau complet sur Windows 11
     needs: fabriquer

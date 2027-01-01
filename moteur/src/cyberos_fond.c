@@ -3,14 +3,15 @@
    Il dessine avec Direct3D 11, un écran à la fois, et s'arrête dès que personne ne regarde.
 
    cyberos_fond.exe                       démarre avec reglages.txt
-   cyberos_fond.exe --fenetre             essai dans une simple fenêtre (--agrandie : elle remplit l'écran, pour mesurer en 4K)
+   cyberos_fond.exe --fenetre             essai dans une simple fenêtre (--agrandie : elle remplit l'écran ; --ecran 2 : sur le deuxième)
    cyberos_fond.exe --essai 20            tourne 20 secondes, écrit mesures.txt, puis se ferme
    cyberos_fond.exe --scene bus,plage     un fond par écran (écran principal d'abord)
    cyberos_fond.exe --ips 10              10, 15 ou 30 images par seconde (fonds dessinés)
    cyberos_fond.exe --ips-video 30        la même chose pour les vidéos
 
    Tes propres fonds vont dans le dossier « mes-fonds », à côté du programme :
-     .mp4          vidéo en boucle, sans le son, lue par la puce vidéo de la carte graphique
+     .mp4          vidéo en boucle, sans le son, lue par la puce vidéo de la carte graphique. Si « mes-fonds\1080p » contient
+                   une copie du même nom, les écrans de 1200 lignes au plus lisent cette copie : bien moins de mémoire
      .jpg, .png    image fixe : dessinée une fois, puis plus rien
      .jpg animé    la même chose, sortie de l'outil « Animer une image » (dossier animateur) : l'animation est rangée dans le fichier
 
@@ -66,6 +67,8 @@ typedef struct {                                  /* une vidéo lue en boucle, s
     ID3D11ShaderResourceView *vues[2];
     int pas, haut, tl, th, plein, vieux, vues_total, tour, neuf, rate, materiel;   /* haut : lignes décodées ; tl, th : taille des textures */
     double t, suivant, fin, ips, du, der;
+    int leger, lignes;                            /* leger : on lit la copie 1080p ; lignes : hauteur du plus grand écran qui montre cette vidéo */
+    wchar_t source[MAX_PATH];                     /* le fichier vraiment lu */
 } Film;
 
 typedef struct {
@@ -104,7 +107,7 @@ static int nb_scenes, nb_ecrans, ips = 15, ips_video = 30, films_connus, sommeil
 static wchar_t choix[MAX_ECRANS][32];
 static HWND fen_base, fen_hote, fen_essai;
 static UINT msg_barre;
-static int agrandie;
+static int agrandie, ecran_essai = 1;
 static ID3D11Device *app;
 static ID3D11DeviceContext *ctx;
 static ID3D11VertexShader *vs_plein;
@@ -293,12 +296,20 @@ static int ouvrir_lecteur(Scene *s, IMFDXGIDeviceManager *g) {
     if (!charger_mf() || FAILED(mf.attributs(&a, 4))) return 0;
     if (g) { IMFAttributes_SetUnknown(a, &MF_SOURCE_READER_D3D_MANAGER, (IUnknown *)g); IMFAttributes_SetUINT32(a, &MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE); }
     IMFAttributes_SetUINT32(a, &MF_LOW_LATENCY, TRUE);                                       /* moins d'images gardées d'avance, donc moins de mémoire */
-    hr = mf.ouvrir(s->fichier, a, &f->lecteur); LIBERER(a);
+    hr = mf.ouvrir(f->source, a, &f->lecteur); LIBERER(a);
     if (SUCCEEDED(hr)) { IMFSourceReader_SetStreamSelection(f->lecteur, MF_SOURCE_READER_ALL_STREAMS, FALSE); hr = IMFSourceReader_SetStreamSelection(f->lecteur, MF_SOURCE_READER_FIRST_VIDEO_STREAM, TRUE); }
     if (SUCCEEDED(hr)) for (hr = E_FAIL, i = 0; i < (g ? 2 : 1) && FAILED(hr); i++) if (SUCCEEDED(mf.genre(&m))) { IMFMediaType_SetGUID(m, &MF_MT_MAJOR_TYPE, &MFMediaType_Video); IMFMediaType_SetGUID(m, &MF_MT_SUBTYPE, FORMES[i]); hr = IMFSourceReader_SetCurrentMediaType(f->lecteur, MF_SOURCE_READER_FIRST_VIDEO_STREAM, NULL, m); LIBERER(m); }
     if (SUCCEEDED(hr) && lire_format(s)) { f->materiel = g != NULL; f->t = f->suivant = f->fin = 0; f->tour = 0; return 1; }
-    fermer_lecteur(f); if (!g) journal(L"%ls : Windows ne sait pas lire ce fichier (%08lx)", s->nom, hr);
+    fermer_lecteur(f); if (!g) journal(L"%ls : Windows ne sait pas lire ce fichier (%08lx)", f->leger ? L"Copie 1080p" : s->nom, hr);
+    if (!g && f->leger) { f->leger = 0; wcscpy(f->source, s->fichier); return (gerant && ouvrir_lecteur(s, gerant)) || ouvrir_lecteur(s, NULL); }      /* copie abîmée ou pas finie : on lit l'originale */
     return 0;
+}
+static void choisir_copie(Scene *s, int lignes) {  /* la copie 1080p suffit tant qu'aucun écran plus grand ne montre cette vidéo */
+    Film *f = s->film; const wchar_t *p = wcsrchr(s->fichier, L'\\'); wchar_t ch[MAX_PATH]; int leger;
+    f->lignes = s->usages ? max(f->lignes, lignes) : lignes; chemin(ch, L"%.*ls\\1080p%ls", (int)(p - s->fichier), s->fichier, p);
+    leger = f->lignes <= 1200 && GetFileAttributesW(ch) != INVALID_FILE_ATTRIBUTES; if (f->source[0] && leger == f->leger) return;
+    if (f->lecteur) fermer_lecteur(f);
+    f->leger = leger; wcscpy(f->source, leger ? ch : s->fichier); if (leger) journal(L"%ls : copie 1080p, assez fine pour cet écran", s->nom);
 }
 static int preparer_textures(Film *f, DXGI_FORMAT forme, int l, int h) {     /* forme 0 : Windows décode lui-même, on range luminosité et couleur à part */
     D3D11_TEXTURE2D_DESC d = { l, h, 1, 1, forme ? forme : DXGI_FORMAT_R8_UNORM, { 1, 0 }, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0 }; D3D11_SHADER_RESOURCE_VIEW_DESC v; HRESULT hr;
@@ -350,7 +361,7 @@ static int avancer(Scene *s, double dt) {         /* avance de dt secondes ; ren
     return ok;
 }
 static void vider_scene(Scene *s) { int i; if (s->film) { fermer_lecteur(s->film); oublier_images(s->film); } LIBERER(s->ps); LIBERER(s->ps_grains); LIBERER(s->vs_grains); for (i = 0; i < 3; i++) LIBERER(s->vues[i]); }
-static Scene *prendre_scene(const wchar_t *cle) {
+static Scene *prendre_scene(const wchar_t *cle, int lignes) {   /* lignes : hauteur de l'écran qui la demande */
     int i; Scene *s = NULL; char *b; DWORD n;
     for (i = 0; i < nb_scenes; i++) if (!wcscmp(scenes[i].cle, cle)) s = &scenes[i];
     for (i = 0; !s && i < nb_scenes; i++) { n = (DWORD)wcslen(scenes[i].cle); if (scenes[i].genre && wcslen(cle) + 5 == n && !wcsncmp(scenes[i].cle, cle, n - 5)) s = &scenes[i]; }      /* écrit à la main, sans les chiffres de contrôle */
@@ -359,7 +370,7 @@ static Scene *prendre_scene(const wchar_t *cle) {
         if (!s->ps && !charger_image(s)) { journal(L"%ls : fichier illisible", s->nom); vider_scene(s); return NULL; }
     } else if (s->film) {
         if (!s->ps) ID3D11Device_CreatePixelShader(app, VIDEO, sizeof VIDEO, NULL, &s->ps);
-        s->film->rate = 0; s->film->du = s->film->der = 0;
+        s->film->rate = 0; s->film->du = s->film->der = 0; choisir_copie(s, lignes);
         if (!s->ps || (!s->film->vues[0] && !avancer(s, 0) && !avancer(s, 0))) { vider_scene(s); return NULL; }
     } else if (!s->ps) {
         if ((b = programme(s->cle, L"image.cso", &n))) { ID3D11Device_CreatePixelShader(app, b, n, NULL, &s->ps); HeapFree(GetProcessHeap(), 0, b); }
@@ -432,8 +443,8 @@ static int preparer_ecran(Ecran *e) {
     if (SUCCEEDED(hr) && SUCCEEDED(hr = IDXGISwapChain1_GetBuffer(e->chaine, 0, &IID_ID3D11Texture2D, (void **)&t))) hr = ID3D11Device_CreateRenderTargetView(app, (ID3D11Resource *)t, NULL, &e->cible);
     LIBERER(t); LIBERER(f); LIBERER(a); LIBERER(x);
     if (FAILED(hr)) { journal(L"Écran %d : image refusée (%08lx)", (int)(e - ecrans) + 1, hr); return 0; }
-    if ((e->scene = prendre_scene(e->cle))) wcscpy(e->cle, e->scene->cle);
-    for (i = 0; !e->scene && i < nb_scenes; i++) { wcscpy(e->cle, scenes[i].cle); e->scene = prendre_scene(e->cle); }    /* fond absent ou abîmé : le premier qui marche */
+    if ((e->scene = prendre_scene(e->cle, min(e->l, e->h)))) wcscpy(e->cle, e->scene->cle);
+    for (i = 0; !e->scene && i < nb_scenes; i++) { wcscpy(e->cle, scenes[i].cle); e->scene = prendre_scene(e->cle, min(e->l, e->h)); }    /* fond absent ou abîmé : le premier qui marche */
     if (!e->scene) return 0;
     cadrer(e); journal(L"Écran %d : %d x %d, calculé en %d x %d, fond « %ls »", (int)(e - ecrans) + 1, (int)(e->r.right - e->r.left), (int)(e->r.bottom - e->r.top), e->l, e->h, e->scene->nom);
     return 1;
@@ -538,7 +549,7 @@ static void garder_reglages(void) {
     n += sprintf(t + n, "ips = %d\r\nips_video = %d\r\nsommeil = %d\r\neco = %d\r\n", ips, ips_video, sommeil, eco);
     chemin(ch, L"%ls\\reglages.txt", dossier); h = CreateFileW(ch, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { WriteFile(h, t, n, &e, NULL); CloseHandle(h); }
 }
-static void changer(int ec, const wchar_t *cle) { Ecran *e = &ecrans[ec]; Scene *a = e->scene, *n; if (!(n = prendre_scene(cle))) return; e->scene = n; rendre_scene(a); wcscpy(e->cle, cle); cadrer(e); peindre = 1;
+static void changer(int ec, const wchar_t *cle) { Ecran *e = &ecrans[ec]; Scene *a = e->scene, *n; if (!(n = prendre_scene(cle, min(e->l, e->h)))) return; e->scene = n; rendre_scene(a); wcscpy(e->cle, cle); cadrer(e); peindre = 1;
     for (ec = 0; ec < nb_ecrans; ec++) wcscpy(choix[ec], ecrans[ec].cle);      /* sinon un écran sans choix prendrait celui du premier */
     garder_reglages(); }
 /* « Ajouter un fond… » : la fenêtre de Windows pour choisir des fichiers, dans un fil à part pour que l'image continue de bouger.
@@ -640,7 +651,7 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
     { typedef BOOL (WINAPI *F)(HANDLE); F f = (F)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"); if (f) f((HANDLE)DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
     lire_reglages();
     for (i = 1; i < n; i++) {
-        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--agrandie")) agrandie = 1; else if (!wcscmp(a[i], L"--eco")) eco = 1;
+        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--agrandie")) agrandie = 1; else if (!wcscmp(a[i], L"--ecran") && i + 1 < n) ecran_essai = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--eco")) eco = 1;
         /* jamais « ++i » dans max() ou min() : ce sont des macros, qui l'évalueraient deux fois */
         else if (!wcscmp(a[i], L"--essai") && i + 1 < n) { int v = _wtoi(a[++i]); essai = v < 2 ? 2 : v; }
         else if (!wcscmp(a[i], L"--ips") && i + 1 < n) { int v = _wtoi(a[++i]); if (v >= 5 && v <= 60) ips = v; }
@@ -655,7 +666,12 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
     if (!wic || !nb_scenes) { journal(L"Aucun fond trouvé dans les dossiers scenes et mes-fonds"); return 2; }
     memset(&c, 0, sizeof c); c.lpfnWndProc = fenetre; c.hInstance = in; c.lpszClassName = NOM; c.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); RegisterClassW(&c); c.lpszClassName = L"CYBEROS Fond base"; RegisterClassW(&c);
     msg_barre = RegisterWindowMessageW(L"TaskbarCreated"); fen_base = CreateWindowExW(WS_EX_TOOLWINDOW, L"CYBEROS Fond base", NOM, WS_POPUP, 0, 0, 0, 0, NULL, NULL, in, NULL);
-    if (mode_fenetre) { fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40, 1296, 759, NULL, NULL, in, NULL); if (agrandie) ShowWindow(fen_essai, SW_SHOWMAXIMIZED); }
+    if (mode_fenetre) {
+        int x = 0, y = 0, k = 1;      /* l'écran principal est le premier, comme dans le menu */
+        EnumDisplayMonitors(NULL, NULL, ajouter_ecran, 0);
+        for (i = 0; i < nb_ecrans; i++) if (ecrans[i].principal ? ecran_essai == 1 : ecran_essai == ++k) { x = ecrans[i].r.left; y = ecrans[i].r.top; }
+        fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, x + 40, y + 40, 1296, 759, NULL, NULL, in, NULL); if (agrandie) ShowWindow(fen_essai, SW_SHOWMAXIMIZED);
+    }
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (!ouvrir_carte() || !placer()) { journal(L"Impossible de démarrer, je me ferme"); retirer(); fermer_carte(); return 3; }
     if (!mode_fenetre && !essai) {
