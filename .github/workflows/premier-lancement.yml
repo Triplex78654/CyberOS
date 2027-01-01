@@ -48,6 +48,22 @@ jobs:
         with:
           name: resultats-moteur-${{ matrix.windows }}
           path: resultats/
+  verifier:
+    name: Vérificateur sur ${{ matrix.windows }}
+    runs-on: ${{ matrix.windows }}
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-11-arm, windows-2025]
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        run: |
+          $t = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File recette/verifier.ps1 -Fichier verification.json 2>&1 | Out-String).Trim(); $t
+          $n = @(Get-Content verification.json -Raw -Encoding utf8 | ConvertFrom-Json).Count; "$n points lus"
+          "::notice title=Vérificateur sur ${{ matrix.windows }}::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+          if ($n -lt 10) { exit 1 }
   bureau:
     name: Bureau complet sur Windows 11
     needs: fabriquer

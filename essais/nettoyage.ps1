@@ -38,8 +38,10 @@ if ((git -C $dossier rev-parse HEAD) -ne $EMPREINTE) { throw 'Win11Debloat : ce 
 Ouvrir-Bureau; Start-Sleep 45; $avant = Etat; $secu1 = Securite; $reg1 = Registre; Dire "avant : $($reg1.bonnes) valeurs déjà en place, $($reg1.manquantes.Count) à changer"
 Degager; [System.Windows.Forms.SendKeys]::SendWait('^{ESC}'); Start-Sleep 5; Photo 'n1_demarrer_avant'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 
-Dire "`n== À blanc (-WhatIf)"; Debloat '-WhatIf' | Set-Content "$Sortie/nettoyage_a_blanc.txt" -Encoding utf8; $regB = Registre; $bouge = Compare-Object $reg1.manquantes $regB.manquantes | ForEach-Object InputObject; if ($bouge) { Dire "valeurs différentes : $($bouge -join ' ; ')" }; $appB = (Etat).applis
-Dire "après l'essai à blanc : $($regB.bonnes) valeurs en place (avant : $($reg1.bonnes)), $appB applis (avant : $($avant.applis))"; $blanc = $regB.bonnes -eq $reg1.bonnes -and $appB -eq $avant.applis; Dire "rien n'a changé : $blanc"
+Dire "`n== À blanc (-WhatIf)"; Debloat '-WhatIf' | Set-Content "$Sortie/nettoyage_a_blanc.txt" -Encoding utf8; $regB = Registre; $bouge = Compare-Object $reg1.manquantes $regB.manquantes | ForEach-Object InputObject; if ($bouge) { Dire "valeurs différentes : $($bouge -join ' ; ')" }; $appB = (Etat).listeApplis
+# Windows installe parfois une appli tout seul pendant l'essai : seule une appli disparue compte
+$parties = @($avant.listeApplis | Where-Object { $_ -notin $appB }); $venues = @($appB | Where-Object { $_ -notin $avant.listeApplis }); if ($venues) { Dire "arrivées toutes seules pendant ce temps : $($venues -join ', ')" }; if ($parties) { Dire "disparues : $($parties -join ', ')" }
+Dire "après l'essai à blanc : $($regB.bonnes) valeurs en place (avant : $($reg1.bonnes)), $($appB.Count) applis (avant : $($avant.applis))"; $blanc = $regB.bonnes -eq $reg1.bonnes -and -not $parties; Dire "rien n'a changé : $blanc"
 
 Dire "`n== Pour de vrai"; $h = [Diagnostics.Stopwatch]::StartNew(); Debloat @() | Set-Content "$Sortie/nettoyage_reel.txt" -Encoding utf8; Dire "durée : $([math]::Round($h.Elapsed.TotalSeconds)) s"
 Start-Sleep 45; $apres = Etat; $secu2 = Securite; $reg2 = Registre
