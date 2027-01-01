@@ -1,0 +1,38 @@
+# Premier lancement du moteur de fonds animés sur un vrai Windows : fenêtre, bureau, plein écran, explorateur relancé, arrêt.
+param([string]$Moteur = "$PSScriptRoot/../moteur", [string]$Sortie = "$PSScriptRoot/../resultats")
+$Moteur = (Resolve-Path $Moteur).Path; New-Item -ItemType Directory -Force $Sortie | Out-Null; $Sortie = (Resolve-Path $Sortie).Path
+. "$PSScriptRoot/commun.ps1"
+$exe = Join-Path $Moteur 'cyberos_fond.exe'; $bilan = [ordered]@{}
+function Lancer([string[]]$a) { Start-Process -FilePath $exe -ArgumentList $a -WorkingDirectory $Moteur -PassThru }
+function Attendre($p, $s) { if ($p.WaitForExit($s * 1000)) { $p.ExitCode } else { Stop-Process -Id $p.Id -Force; 'bloqué' } }
+function Ranger($nom) { foreach ($f in 'mesures.txt', 'journal.txt') { $c = Join-Path $Moteur $f; if (Test-Path $c) { Copy-Item $c "$Sortie/$nom`_$f" -Force; Dire "--- $nom, $f"; Get-Content $c -Encoding utf8 | ForEach-Object { Dire "    $_" } } } }
+
+Dire "Écran en 1920 x 1080 : $([Ecran]::Regler(1920, 1080))"; Start-Sleep 2
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+Systeme; Set-Content "$([Environment]::GetFolderPath('Desktop'))/Essai.txt" 'essai'; Degager; Photo '1_avant'
+$bilan.repos = Cout 'dwm' 10
+
+Dire "`n== Dans une fenêtre"
+$p = Lancer '--fenetre', '--scene', 'cerisiers', '--essai', '12'; Start-Sleep 9; Photo '2_fenetre'; $bilan.fenetre = Attendre $p 60; Dire "code de sortie : $($bilan.fenetre)"; Ranger 'fenetre'
+
+Dire "`n== Derrière les icônes, essai chronométré"
+$p = Lancer '--scene', 'bus', '--essai', '20'; Start-Sleep 12; Degager; Photo '3_bureau'; $bilan.bureau = Attendre $p 90; Dire "code de sortie : $($bilan.bureau)"; Ranger 'bureau'
+
+Dire "`n== Utilisation normale"
+$p = Lancer '--scene', 'cerisiers'; Start-Sleep 10; $bilan.vivant = -not $p.HasExited; Dire "toujours en marche : $($bilan.vivant)"; Dire ([Ecran]::Couches()); Photo '4_normal'
+$bilan.normal = Cout 'cyberos_fond', 'dwm' 20; Tableau $bilan.normal
+
+Dire "`n== Plein écran : le fond doit se mettre en pause"
+$f = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; $w=New-Object Windows.Forms.Form; $w.FormBorderStyle=0; $w.WindowState=2; $w.TopMost=$true; $w.BackColor=[Drawing.Color]::Black; $t=New-Object Windows.Forms.Timer; $t.Interval=25000; $t.add_Tick({$w.Close()}); $t.Start(); $w.add_Shown({$w.Activate()}); [Windows.Forms.Application]::Run($w)'
+Start-Sleep 9; Photo '5_plein_ecran'; $bilan.pleinEcran = Cout 'cyberos_fond' 8; Tableau $bilan.pleinEcran; if (-not $f.WaitForExit(30000)) { Stop-Process -Id $f.Id -Force }
+Start-Sleep 5; $bilan.reprise = Cout 'cyberos_fond' 6; Dire 'après le plein écran :'; Tableau $bilan.reprise
+
+Dire "`n== Explorateur relancé"
+Stop-Process -Name explorer -Force; Start-Sleep 12; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+$bilan.apresExplorateur = -not $p.HasExited; Dire "toujours en marche : $($bilan.apresExplorateur)"; Degager; Dire ([Ecran]::Couches()); Photo '6_explorateur'
+
+Dire "`n== Arrêt"
+[void](Attendre (Lancer '--arret') 15); $bilan.arret = $p.WaitForExit(10000); Dire "fermé proprement : $($bilan.arret)"; Start-Sleep 2; Photo '7_apres_arret'; Ranger 'normal'
+$bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8
+if ($bilan.fenetre -ne 0 -or $bilan.bureau -ne 0 -or -not $bilan.vivant -or -not $bilan.apresExplorateur -or -not $bilan.arret) { Dire 'AU MOINS UN ESSAI A ÉCHOUÉ'; exit 1 }
+Dire 'Tous les essais du moteur sont passés.'

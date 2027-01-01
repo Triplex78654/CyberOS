@@ -1,0 +1,60 @@
+# Fabrique le moteur, puis fait un premier lancement sur de vrais Windows jetables prêtés par GitHub.
+name: Premier lancement
+on:
+  workflow_dispatch:
+  push:
+    paths: ['moteur/**', 'gadgets/**', 'recette/**', 'essais/**', '.github/workflows/premier-lancement.yml']
+permissions:
+  contents: read
+concurrency:
+  group: premier-lancement-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fabriquer:
+    name: Fabriquer le moteur
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+      - run: ./moteur/construire.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: moteur
+          path: moteur/
+          if-no-files-found: error
+  moteur:
+    name: Moteur sur ${{ matrix.windows }}
+    needs: fabriquer
+    runs-on: ${{ matrix.windows }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-11-arm, windows-2025]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: moteur
+          path: fabrique
+      - shell: pwsh
+        run: ./essais/moteur.ps1 -Moteur fabrique -Sortie resultats
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultats-moteur-${{ matrix.windows }}
+          path: resultats/
+  nettoyage:
+    name: Nettoyage de Windows 11
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        run: ./essais/nettoyage.ps1 -Sortie resultats
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultats-nettoyage
+          path: resultats/

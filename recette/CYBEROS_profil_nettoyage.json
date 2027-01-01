@@ -1,0 +1,187 @@
+{
+ "Version": "1.0",
+ "Apps": [
+  "Microsoft.549981C3F5F10",
+  "Microsoft.BingFinance",
+  "Microsoft.BingFoodAndDrink",
+  "Microsoft.BingHealthAndFitness",
+  "Microsoft.BingNews",
+  "Microsoft.BingSports",
+  "Microsoft.BingTranslator",
+  "Microsoft.BingTravel",
+  "Microsoft.BingWeather",
+  "Microsoft.Windows.AIHub",
+  "Microsoft.Getstarted",
+  "Microsoft.Messaging",
+  "Microsoft.Microsoft3DViewer",
+  "Microsoft.MicrosoftOfficeHub",
+  "Microsoft.MicrosoftPowerBIForWindows",
+  "Microsoft.MicrosoftSolitaireCollection",
+  "Microsoft.MixedReality.Portal",
+  "Microsoft.NetworkSpeedTest",
+  "Microsoft.Office.OneNote",
+  "Microsoft.Office.Sway",
+  "Microsoft.OneConnect",
+  "Microsoft.Print3D",
+  "Microsoft.SkypeApp",
+  "Microsoft.Windows.DevHome",
+  "Microsoft.WindowsFeedbackHub",
+  "Microsoft.WindowsMaps",
+  "Microsoft.ZuneVideo",
+  "MicrosoftCorporationII.MicrosoftFamily",
+  "MicrosoftTeams",
+  "ACGMediaPlayer",
+  "ActiproSoftwareLLC",
+  "Asphalt8Airborne",
+  "CaesarsSlotsFreeCasino",
+  "COOKINGFEVER",
+  "CyberLinkMediaSuiteEssentials",
+  "DisneyMagicKingdoms",
+  "DrawboardPDF",
+  "FarmVille2CountryEscape",
+  "Flipboard",
+  "HiddenCity",
+  "HULULLC.HULUPLUS",
+  "iHeartRadio",
+  "king.com.BubbleWitch3Saga",
+  "king.com.CandyCrushSaga",
+  "king.com.CandyCrushSodaSaga",
+  "LinkedInforWindows",
+  "MarchofEmpires",
+  "NYTCrossword",
+  "OneCalendar",
+  "PandoraMediaInc",
+  "PhototasticCollage",
+  "PicsArt-PhotoStudio",
+  "PolarrPhotoEditorAcademicEdition",
+  "flaregamesGmbH.RoyalRevolt",
+  "Sidia.LiveWallpaper",
+  "SlingTV",
+  "TuneInRadio",
+  "WinZipUniversal"
+ ],
+ "Tweaks": [
+  {
+   "Name": "DisableTelemetry",
+   "Value": true
+  },
+  {
+   "Name": "DisableSuggestions",
+   "Value": true
+  },
+  {
+   "Name": "DisableLockscreenTips",
+   "Value": true
+  },
+  {
+   "Name": "DisableSettings365Ads",
+   "Value": true
+  },
+  {
+   "Name": "DisableEdgeAds",
+   "Value": true
+  },
+  {
+   "Name": "DisableEdgeAI",
+   "Value": true
+  },
+  {
+   "Name": "DisableEdgeStartup",
+   "Value": true
+  },
+  {
+   "Name": "DisableCopilot",
+   "Value": true
+  },
+  {
+   "Name": "DisableOfficeCopilot",
+   "Value": true
+  },
+  {
+   "Name": "DisableRecall",
+   "Value": true
+  },
+  {
+   "Name": "DisableAISvcAutoStart",
+   "Value": true
+  },
+  {
+   "Name": "DisablePaintAI",
+   "Value": true
+  },
+  {
+   "Name": "DisableNotepadAI",
+   "Value": true
+  },
+  {
+   "Name": "DisableBing",
+   "Value": true
+  },
+  {
+   "Name": "DisableCloudSearch",
+   "Value": true
+  },
+  {
+   "Name": "DisableStoreSearchSuggestions",
+   "Value": true
+  },
+  {
+   "Name": "DisableStartRecommended",
+   "Value": true
+  },
+  {
+   "Name": "DisableWidgets",
+   "Value": true
+  },
+  {
+   "Name": "DisableDVR",
+   "Value": true
+  },
+  {
+   "Name": "DisableStickyKeys",
+   "Value": true
+  },
+  {
+   "Name": "DisableDeliveryOptimization",
+   "Value": true
+  },
+  {
+   "Name": "PreventUpdateAutoReboot",
+   "Value": true
+  },
+  {
+   "Name": "DisableDeviceAutoAppDownload",
+   "Value": true
+  },
+  {
+   "Name": "ShowKnownFileExt",
+   "Value": true
+  },
+  {
+   "Name": "EnableEndTask",
+   "Value": true
+  }
+ ],
+ "Deployment": [
+  {
+   "Name": "CreateRestorePoint",
+   "Value": true
+  },
+  {
+   "Name": "SkipRegistryBackup",
+   "Value": false
+  },
+  {
+   "Name": "RestartExplorer",
+   "Value": true
+  },
+  {
+   "Name": "UserSelectionIndex",
+   "Value": 0
+  },
+  {
+   "Name": "AppRemovalScopeIndex",
+   "Value": 1
+  }
+ ]
+}

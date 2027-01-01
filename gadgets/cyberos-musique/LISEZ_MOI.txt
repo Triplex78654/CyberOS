@@ -1,0 +1,96 @@
+MUSIQUE ET PAROLES (cyberos-musique, version 1.0.0)
+
+À QUOI ÇA SERT
+Un panneau de verre posé sur le bureau : la phrase de paroles en cours, « Titre, Artiste »,
+une barre d'avance et trois boutons (précédent, lecture ou pause, suivant).
+Il suit ce que Windows annonce lui-même : Spotify (un compte gratuit suffit), YouTube dans
+un navigateur, Deezer ou une autre appli, si elle s'annonce à Windows. Ni clé ni abonnement.
+
+Pourquoi pas une extension officielle : « Desktop widgets » a les boutons mais pas les
+paroles ; « Top bar lyrics » et l'île dynamique n'ont pas ce panneau, et leur recherche en
+ligne interroge aussi QQ Music et Kugou.
+
+INSTALLER (DeskGlaze 0.3.0 ou plus récent)
+1. Touches Windows + R, taper %APPDATA%\DeskGlaze\plugins puis Entrée
+   (créer le dossier « plugins » s'il manque).
+2. Y copier le dossier « cyberos-musique ». Garder ce nom. Seuls plugin.ini et main.js
+   sont nécessaires.
+3. Dans DeskGlaze : Centre d'extensions, Recharger, puis activer « Musique et paroles »
+   dans « Installées ».
+Autorisations affichées : accéder à Internet (utilisé seulement si tu actives lrclib),
+voir la lecture en cours, afficher du contenu à l'écran.
+
+S'EN SERVIR
+- Déplacer : glisser le panneau ailleurs que sur un bouton, y compris vers l'autre écran.
+- Clic droit : réglages, remettre à sa place, oublier les paroles gardées, ouvrir le
+  dossier des paroles.
+- Réglages : lrclib (coupé au départ), type de verre, assombrissement (68 % au départ ;
+  plus bas, le texte devient moins lisible sur un fond clair).
+
+TES FICHIERS DE PAROLES
+Dossier : %APPDATA%\DeskGlaze\lyrics (à créer s'il manque).
+Nom : « Artiste - Titre.lrc », enregistré en UTF-8. Les caractères \ / : * ? " < > |
+s'écrivent _ dans le nom. Exemple de contenu :
+    [00:00.00]♪
+    [00:12.00]ligne d'essai 1
+    [00:18.50]ligne d'essai 2
+Garde la première ligne « [00:00.00]♪ » : le gadget sait alors tout de suite que tu as un
+fichier, et rien ne part sur internet pour ce morceau. Sans elle, si lrclib est activé et
+que ta première ligne arrive après 3 secondes, la demande part quand même (ton fichier
+s'affiche ensuite à la place).
+
+L'ENLEVER
+1. Désactiver dans le Centre d'extensions, ou supprimer
+   %APPDATA%\DeskGlaze\plugins\cyberos-musique.
+2. Pour effacer aussi la place et les paroles gardées :
+   %APPDATA%\DeskGlaze\plugins-data\cyberos-musique.
+Le dossier « lyrics » contient tes fichiers : il n'est pas touché.
+
+CE QUI PART SUR INTERNET
+Réglage de départ : ce gadget n'envoie rien.
+
+Si tu actives lrclib : après 3 secondes de lecture d'un morceau sans fichier local, il
+envoie à lrclib.net (HTTPS) l'artiste, le titre et la durée, avec le nom
+« cyberos-musique 1.0.0 » (et « DeskGlaze » comme programme). Le site voit aussi ton
+adresse IP, comme tout site.
+- Windows ne dit pas si c'est de la musique ou une vidéo : le titre d'une vidéo YouTube de
+  40 secondes à 15 minutes (ou de durée inconnue), et le nom de la chaîne, peuvent donc
+  partir aussi.
+- Si rien n'est trouvé pour un titre « Artiste - Titre », un second essai est fait.
+- Les réponses sont gardées sur le PC (30 morceaux). « Rien trouvé » est redemandé après
+  7 jours.
+
+QQ MUSIC ET KUGOU
+Ce gadget ne les contacte jamais. Mais DeskGlaze les contacte, avec lrclib.net, dès qu'UNE
+extension activée demande les paroles en ligne, et cela pour tous les morceaux (certains
+lecteurs chinois ajoutent leur propre service). Pour l'éviter, désactiver :
+- île dynamique officielle : « Online lyrics (…QQ Music and others) » (activé d'origine) ;
+- « Top bar lyrics » : « Look up lyrics online » (activé d'origine) ;
+- ne pas activer d'autre extension qui annonce chercher les paroles en ligne.
+Il n'y a pas de réglage pour garder lrclib seul dans DeskGlaze : c'est pour cela que le
+gadget interroge lrclib lui-même.
+
+DeskGlaze contacte aussi internet pour son propre compte (mises à jour, boutique) :
+la vérification automatique se coupe dans ses réglages, rubrique des mises à jour.
+
+CONSOMMATION
+Aucun minuteur. Dessin seulement quand l'image change, au plus une fois par seconde pour la
+barre. Rien en pause. Quand le gadget est caché, recouvert par des fenêtres, écran éteint,
+en plein écran ou en jeu (même lancé sur l'autre écran), il ne suit plus la lecture : il
+reprend dès qu'il redevient visible. Processeur et mémoire : non mesurés.
+
+LIMITES
+- La ligne de paroles peut avoir jusqu'à environ 1 seconde de retard.
+- La couleur de la pochette peut n'arriver qu'au premier changement (pause, morceau).
+- Police de DeskGlaze, et non celle de la maquette. Les boutons imitent le verre (dégradé
+  et reflet), ils ne courbent pas l'image.
+- La largeur du texte est estimée : un texte long peut finir par « … » un peu tôt ou tard.
+
+PAS ESSAYÉ SUR UN VRAI WINDOWS
+Rien n'a été lancé dans DeskGlaze. Vérifié seulement : syntaxe, types (tsc contre
+sdk/deskglaze.d.ts de DeskGlaze 0.3.1) et un banc d'essai avec un faux DeskGlaze
+(node essais/banc.mjs). À essayer : l'affichage et le verre sur les écrans 1080p et 4K,
+les boutons avec Spotify et YouTube, le glisser entre écrans, le clic droit, les fichiers
+.lrc, une vraie réponse de lrclib.net, le plein écran et un jeu, la consommation.
+Le contraste du texte est calculé (voile seul sur fond blanc : 5,9 et 4,7 pour 1), pas
+mesuré à l'écran.

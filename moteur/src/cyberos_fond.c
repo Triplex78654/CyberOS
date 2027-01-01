@@ -1,0 +1,439 @@
+/* CYBEROS Fond : fond d'écran animé pour Windows 10 et 11, derrière les icônes.
+   Un seul petit programme, sans installation, sans droit administrateur, sans crochet et sans injection.
+   Il dessine avec Direct3D 11, un écran à la fois, et s'arrête dès que personne ne regarde.
+
+   cyberos_fond.exe                       démarre avec reglages.txt
+   cyberos_fond.exe --fenetre             essai dans une simple fenêtre
+   cyberos_fond.exe --essai 20            tourne 20 secondes, écrit mesures.txt, puis se ferme
+   cyberos_fond.exe --scene quai,plage    un fond par écran (écran principal d'abord)
+   cyberos_fond.exe --ips 10              10, 15 ou 30 images par seconde
+   cyberos_fond.exe --arret               ferme celui qui tourne */
+#ifndef UNICODE
+#define UNICODE
+#endif
+#ifndef _UNICODE
+#define _UNICODE
+#endif
+#define COBJMACROS
+#define INITGUID
+#define _WIN32_WINNT 0x0A00
+#define WINVER 0x0A00
+#include <windows.h>
+#include <shellapi.h>
+#include <d3d11.h>
+#include <dxgi1_3.h>
+#include <wincodec.h>
+#include <psapi.h>
+#include <dwmapi.h>
+#include <math.h>
+#include <stdio.h>
+#include <wchar.h>
+
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+#ifndef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+#define DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 ((HANDLE)-4)
+#endif
+#define LIBERER(p) do { if (p) { IUnknown_Release((IUnknown *)(p)); (p) = NULL; } } while (0)
+#define NOM L"CYBEROS Fond"
+#define MAX_ECRANS 6
+#define MAX_SCENES 40
+#define WM_ICONE (WM_APP + 1)
+#define WM_FERMER (WM_APP + 2)
+
+typedef struct {
+    wchar_t cle[32], nom[64];
+    float pos[2], ciel[3], couleur[3], finesse;   /* finesse : nombre de cases des particules */
+    int grains, largeur, hauteur, usages;         /* grains : 0 aucun, 1 pluie, 2 pétales ou neige, 3 lueurs */
+    ID3D11PixelShader *ps, *ps_grains;
+    ID3D11VertexShader *vs_grains;
+    ID3D11ShaderResourceView *vues[3];            /* image, ciel nettoyé, zones qui bougent */
+} Scene;
+
+typedef struct { float C[4], Q[4], K[4], R[2], T, V, AS, vide[3]; } Constantes;
+
+typedef struct {
+    HWND fen;
+    RECT r;                                       /* en pixels réels, coordonnées du bureau */
+    int l, h, nb, principal, cache;
+    wchar_t cle[32];
+    Scene *scene;
+    IDXGISwapChain1 *chaine;
+    ID3D11RenderTargetView *cible;
+    ID3D11Buffer *constantes;
+    Constantes c;                                 /* valeurs envoyées à la carte graphique à chaque image */
+} Ecran;
+
+static wchar_t dossier[MAX_PATH];
+static Scene scenes[MAX_SCENES];
+static Ecran ecrans[MAX_ECRANS];
+static int nb_scenes, nb_ecrans, ips = 15, sommeil = 120, mode_fenetre, essai, pause_voulue, ecran_eteint, refaire, eco, peindre, muet;
+static wchar_t choix[MAX_ECRANS][32];
+static HWND fen_base, fen_hote, fen_essai;
+static UINT msg_barre;
+static ID3D11Device *app;
+static ID3D11DeviceContext *ctx;
+static ID3D11VertexShader *vs_plein;
+static ID3D11SamplerState *lissage;
+static ID3D11RasterizerState *trame;
+static ID3D11BlendState *melange;
+static IWICImagingFactory *wic;
+static NOTIFYICONDATAW icone;
+static double temps, vitesse;
+typedef struct { ID3D11Query *d, *a, *b; int occupe; } Chrono;
+static Chrono chronos[4]; static double gpu_ms; static int gpu_n;
+
+/* ---------- petits outils ---------- */
+static void chemin(wchar_t *ch, const wchar_t *f, ...) {      /* toujours terminé, même trop long */
+    va_list a; va_start(a, f); _vsnwprintf(ch, MAX_PATH - 1, f, a); va_end(a); ch[MAX_PATH - 1] = 0;
+}
+static void journal(const wchar_t *f, ...) {
+    static int debut = 1;
+    wchar_t ch[MAX_PATH], t[700]; char o[2100]; va_list a; HANDLE h; DWORD n; int k;
+    if (muet) return;                              /* nouvelles tentatives : une seule fois dans le journal */
+    va_start(a, f); k = _vsnwprintf(t, 690, f, a); va_end(a);
+    if (k < 0) k = 690;
+    t[k] = L'\r'; t[k + 1] = L'\n'; t[k + 2] = 0;
+    chemin(ch, L"%ls\\journal.txt", dossier);
+    h = CreateFileW(ch, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, debut ? CREATE_ALWAYS : OPEN_ALWAYS, 0, NULL); debut = 0;
+    if (h == INVALID_HANDLE_VALUE) return;
+    SetFilePointer(h, 0, NULL, FILE_END);
+    k = WideCharToMultiByte(CP_UTF8, 0, t, -1, o, sizeof o, NULL, NULL);
+    if (k > 1) WriteFile(h, o, k - 1, &n, NULL);
+    CloseHandle(h);
+}
+static double horloge(void) { static LARGE_INTEGER f; LARGE_INTEGER t; if (!f.QuadPart) QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t); return (double)t.QuadPart / f.QuadPart; }
+static char *lire(const wchar_t *ch, DWORD *taille) {
+    HANDLE h = CreateFileW(ch, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n = 0, t; char *d;
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    t = GetFileSize(h, NULL); d = t < (64u << 20) ? HeapAlloc(GetProcessHeap(), 0, t + 1) : NULL;
+    if (d) { ReadFile(h, d, t, &n, NULL); d[n] = 0; if (taille) *taille = n; }
+    CloseHandle(h); return d;
+}
+static int nom_valide(const wchar_t *s) { int i; for (i = 0; s[i]; i++) if (!((s[i] >= L'a' && s[i] <= L'z') || (s[i] >= L'0' && s[i] <= L'9') || s[i] == L'-' || s[i] == L'_')) return 0; return i > 0 && i < 32; }
+
+/* ---------- scènes : un dossier par fond, avec l'image, les zones et le petit programme ---------- */
+static void lister_scenes(void) {
+    wchar_t ch[MAX_PATH]; WIN32_FIND_DATAW f; HANDLE h;
+    chemin(ch, L"%ls\\scenes\\*", dossier); h = FindFirstFileW(ch, &f); nb_scenes = 0;
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        char *d, *l; Scene *s = &scenes[nb_scenes];
+        if (!(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !nom_valide(f.cFileName)) continue;
+        chemin(ch, L"%ls\\scenes\\%ls\\scene.txt", dossier, f.cFileName);
+        if (!(d = lire(ch, NULL))) continue;
+        memset(s, 0, sizeof *s); wcscpy(s->cle, f.cFileName);
+        if (sscanf(d, "%f %f %f %f %f %f %f %f %d %f", s->pos, s->pos + 1, s->ciel, s->ciel + 1, s->ciel + 2, s->couleur, s->couleur + 1, s->couleur + 2, &s->grains, &s->finesse) == 10) {
+            int n = 0; for (l = d; *l && n < 4; l++) if (*l == '\n') n++;
+            MultiByteToWideChar(CP_UTF8, 0, l, -1, s->nom, 63); s->nom[wcscspn(s->nom, L"\r\n")] = 0; nb_scenes++;
+        }
+        HeapFree(GetProcessHeap(), 0, d);
+    } while (FindNextFileW(h, &f) && nb_scenes < MAX_SCENES);
+    FindClose(h);
+}
+static char *programme(const wchar_t *cle, const wchar_t *fic, DWORD *n) {      /* déjà compilé par D3DCompile, prêt pour la carte graphique */
+    wchar_t ch[MAX_PATH]; char *d; chemin(ch, L"%ls\\scenes\\%ls\\%ls", dossier, cle, fic); d = lire(ch, n);
+    if (!d || *n < 32 || memcmp(d, "DXBC", 4)) { journal(L"%ls : %ls introuvable ou abîmé", cle, fic); if (d) HeapFree(GetProcessHeap(), 0, d); return NULL; }
+    return d;
+}
+static ID3D11ShaderResourceView *image(const wchar_t *cle, const wchar_t *fic, int *l, int *h) {
+    wchar_t ch[MAX_PATH]; IWICBitmapDecoder *dec = NULL; IWICBitmapFrameDecode *im = NULL; IWICFormatConverter *cv = NULL; ID3D11Texture2D *tx = NULL; ID3D11ShaderResourceView *v = NULL; UINT w = 0, k = 0; BYTE *px = NULL;
+    chemin(ch, L"%ls\\scenes\\%ls\\%ls", dossier, cle, fic);
+    if (SUCCEEDED(IWICImagingFactory_CreateDecoderFromFilename(wic, ch, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) && SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, 0, &im)) &&
+        SUCCEEDED(IWICImagingFactory_CreateFormatConverter(wic, &cv)) && SUCCEEDED(IWICFormatConverter_Initialize(cv, (IWICBitmapSource *)im, &GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom)) &&
+        SUCCEEDED(IWICFormatConverter_GetSize(cv, &w, &k)) && w && k && w <= 8192 && k <= 8192 && (px = VirtualAlloc(NULL, (SIZE_T)w * k * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) && SUCCEEDED(IWICFormatConverter_CopyPixels(cv, NULL, w * 4, w * k * 4, px))) {
+        D3D11_TEXTURE2D_DESC d = { w, k, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, { 1, 0 }, D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0 }; D3D11_SUBRESOURCE_DATA s = { px, w * 4, 0 };
+        if (SUCCEEDED(ID3D11Device_CreateTexture2D(app, &d, &s, &tx))) ID3D11Device_CreateShaderResourceView(app, (ID3D11Resource *)tx, NULL, &v);
+        if (l) *l = w;
+        if (h) *h = k;
+    }
+    if (px) VirtualFree(px, 0, MEM_RELEASE);
+    LIBERER(tx); LIBERER(cv); LIBERER(im); LIBERER(dec); return v;
+}
+static void vider_scene(Scene *s) { int i; LIBERER(s->ps); LIBERER(s->ps_grains); LIBERER(s->vs_grains); for (i = 0; i < 3; i++) LIBERER(s->vues[i]); }
+static Scene *prendre_scene(const wchar_t *cle) {
+    int i; Scene *s = NULL; char *b; DWORD n;
+    for (i = 0; i < nb_scenes; i++) if (!wcscmp(scenes[i].cle, cle)) s = &scenes[i];
+    if (!s) return NULL;
+    if (!s->ps) {
+        if ((b = programme(s->cle, L"image.cso", &n))) { ID3D11Device_CreatePixelShader(app, b, n, NULL, &s->ps); HeapFree(GetProcessHeap(), 0, b); }
+        if (s->grains) {
+            if ((b = programme(s->cle, L"grains_vs.cso", &n))) { ID3D11Device_CreateVertexShader(app, b, n, NULL, &s->vs_grains); HeapFree(GetProcessHeap(), 0, b); }
+            if ((b = programme(s->cle, L"grains_ps.cso", &n))) { ID3D11Device_CreatePixelShader(app, b, n, NULL, &s->ps_grains); HeapFree(GetProcessHeap(), 0, b); }
+        }
+        s->vues[0] = image(s->cle, L"fond.jpg", &s->largeur, &s->hauteur); s->vues[1] = image(s->cle, L"ciel.jpg", NULL, NULL); s->vues[2] = image(s->cle, L"zones.png", NULL, NULL);
+        if (!s->ps || !s->vues[0] || !s->vues[2]) { journal(L"%ls : scène incomplète", s->cle); vider_scene(s); return NULL; }
+    }
+    s->usages++; return s;
+}
+static void rendre_scene(Scene *s) { if (s && --s->usages <= 0) { s->usages = 0; vider_scene(s); } }
+
+/* ---------- carte graphique ---------- */
+#include "plein.h"
+static void fermer_carte(void) {
+    int i; for (i = 0; i < nb_scenes; i++) { vider_scene(&scenes[i]); scenes[i].usages = 0; }
+    for (i = 0; i < 4; i++) { LIBERER(chronos[i].d); LIBERER(chronos[i].a); LIBERER(chronos[i].b); chronos[i].occupe = 0; }
+    LIBERER(vs_plein); LIBERER(lissage); LIBERER(trame); LIBERER(melange); if (ctx) { ID3D11DeviceContext_ClearState(ctx); ID3D11DeviceContext_Flush(ctx); } LIBERER(ctx); LIBERER(app);
+}
+static int ouvrir_carte(void) {
+    D3D_FEATURE_LEVEL n[] = { D3D_FEATURE_LEVEL_11_0 }; HRESULT hr; IDXGIDevice1 *x = NULL;
+    D3D11_SAMPLER_DESC s = { D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_CLAMP, 0, 1, D3D11_COMPARISON_NEVER, { 0 }, 0, D3D11_FLOAT32_MAX };
+    D3D11_RASTERIZER_DESC r = { D3D11_FILL_SOLID, D3D11_CULL_NONE, FALSE, 0, 0, 0, TRUE, FALSE, FALSE, FALSE }; D3D11_BLEND_DESC m;
+    hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED, n, 1, D3D11_SDK_VERSION, &app, NULL, &ctx);
+    if (FAILED(hr)) { journal(L"Direct3D 11 refusé (%08lx)", hr); return 0; }
+    if (SUCCEEDED(ID3D11Device_QueryInterface(app, &IID_IDXGIDevice1, (void **)&x))) { IDXGIDevice1_SetMaximumFrameLatency(x, 1); IDXGIDevice1_SetGPUThreadPriority(x, -7); LIBERER(x); }
+    memset(&m, 0, sizeof m); m.RenderTarget[0].BlendEnable = TRUE; m.RenderTarget[0].SrcBlend = m.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE; m.RenderTarget[0].DestBlend = m.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA; m.RenderTarget[0].BlendOp = m.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD; m.RenderTarget[0].RenderTargetWriteMask = 15;
+    if (FAILED(hr = ID3D11Device_CreateVertexShader(app, PLEIN, sizeof PLEIN, NULL, &vs_plein)) || FAILED(hr = ID3D11Device_CreateSamplerState(app, &s, &lissage)) ||
+        FAILED(hr = ID3D11Device_CreateRasterizerState(app, &r, &trame)) || FAILED(hr = ID3D11Device_CreateBlendState(app, &m, &melange))) { journal(L"Carte graphique inutilisable (%08lx)", hr); fermer_carte(); return 0; }
+    return 1;
+}
+static void fermer_ecran(Ecran *e) { LIBERER(e->cible); LIBERER(e->chaine); LIBERER(e->constantes); rendre_scene(e->scene); e->scene = NULL; if (e->fen) { HWND f = e->fen; e->fen = NULL; if (IsWindow(f)) DestroyWindow(f); } }
+
+/* le cadrage « remplir » : l'image couvre l'écran sans se déformer */
+static void cadrer(Ecran *e) {
+    Scene *s = e->scene; Constantes *c = &e->c; float k, sx, sy, as, x, y; int f, n = 0, t; D3D11_BUFFER_DESC d = { sizeof *c, D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0 };
+    if (!s) return;
+    memset(c, 0, sizeof *c); k = fmaxf((float)e->l / s->largeur, (float)e->h / s->hauteur); sx = e->l / (s->largeur * k); sy = e->h / (s->hauteur * k); as = (float)s->largeur / s->hauteur;
+    c->C[0] = sx; c->C[1] = sy; c->C[2] = (1 - sx) * s->pos[0]; c->C[3] = (1 - sy) * s->pos[1]; memcpy(c->Q, s->ciel, 12); memcpy(c->K, s->couleur, 12); c->R[0] = (float)e->l; c->R[1] = (float)e->h; c->V = 1; c->AS = as;
+    x = sx * as; y = sy;
+    for (f = 0; f < 3; f++) {
+        if (s->grains == 1) t = ((int)ceilf((x + y * .1f) * (30 + f * 26) * s->finesse) + 2) * ((int)ceilf(y * (1.7f + f * .9f) * s->finesse) + 2);
+        else if (s->grains == 2) t = ((int)ceilf(x * s->finesse * (1 + f * .5f)) + 2) * ((int)ceilf(y * s->finesse * (1 + f * .5f)) + 2);
+        else t = f < 2 ? ((int)ceilf(x * s->finesse * (1 + f * .7f)) + 2) * ((int)ceilf(y * s->finesse * (1 + f * .7f)) + 2) : 0;
+        if (t > n) n = t;
+    }
+    e->nb = s->grains ? n * (s->grains == 3 ? 2 : 3) : 0;
+    if (!e->constantes) ID3D11Device_CreateBuffer(app, &d, NULL, &e->constantes);
+}
+static int preparer_ecran(Ecran *e) {
+    IDXGIDevice *x = NULL; IDXGIAdapter *a = NULL; IDXGIFactory2 *f = NULL; ID3D11Texture2D *t = NULL; HRESULT hr; RECT r; DXGI_SWAP_CHAIN_DESC1 d; double k;
+    int i; GetClientRect(e->fen, &r); e->l = max(64, r.right); e->h = max(64, r.bottom);
+    if (eco && (k = sqrt(2.1e6 / ((double)e->l * e->h))) < 1) { e->l = (int)(e->l * k); e->h = (int)(e->h * k); }
+    memset(&d, 0, sizeof d); d.Width = e->l; d.Height = e->h; d.Format = DXGI_FORMAT_B8G8R8A8_UNORM; d.SampleDesc.Count = 1; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.BufferCount = 2; d.Scaling = DXGI_SCALING_STRETCH; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD; d.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+    if (SUCCEEDED(hr = ID3D11Device_QueryInterface(app, &IID_IDXGIDevice, (void **)&x)) && SUCCEEDED(hr = IDXGIDevice_GetAdapter(x, &a)) && SUCCEEDED(hr = IDXGIAdapter_GetParent(a, &IID_IDXGIFactory2, (void **)&f))) {
+        hr = IDXGIFactory2_CreateSwapChainForHwnd(f, (IUnknown *)app, e->fen, &d, NULL, NULL, &e->chaine);
+        if (FAILED(hr)) { d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL; hr = IDXGIFactory2_CreateSwapChainForHwnd(f, (IUnknown *)app, e->fen, &d, NULL, NULL, &e->chaine); }
+        if (FAILED(hr)) { d.SwapEffect = DXGI_SWAP_EFFECT_DISCARD; d.BufferCount = 1; hr = IDXGIFactory2_CreateSwapChainForHwnd(f, (IUnknown *)app, e->fen, &d, NULL, NULL, &e->chaine); }
+        IDXGIFactory2_MakeWindowAssociation(f, e->fen, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
+    }
+    if (SUCCEEDED(hr) && SUCCEEDED(hr = IDXGISwapChain1_GetBuffer(e->chaine, 0, &IID_ID3D11Texture2D, (void **)&t))) hr = ID3D11Device_CreateRenderTargetView(app, (ID3D11Resource *)t, NULL, &e->cible);
+    LIBERER(t); LIBERER(f); LIBERER(a); LIBERER(x);
+    if (FAILED(hr)) { journal(L"Écran %d : image refusée (%08lx)", (int)(e - ecrans) + 1, hr); return 0; }
+    e->scene = prendre_scene(e->cle);
+    for (i = 0; !e->scene && i < nb_scenes; i++) { wcscpy(e->cle, scenes[i].cle); e->scene = prendre_scene(e->cle); }    /* fond absent ou abîmé : le premier qui marche */
+    if (!e->scene) return 0;
+    cadrer(e); journal(L"Écran %d : %d x %d, calculé en %d x %d, fond « %ls »", (int)(e - ecrans) + 1, (int)(e->r.right - e->r.left), (int)(e->r.bottom - e->r.top), e->l, e->h, e->scene->nom);
+    return 1;
+}
+static void dessiner(Ecran *e) {
+    Scene *s = e->scene; ID3D11SamplerState *l[4] = { lissage, lissage, lissage, lissage }; D3D11_VIEWPORT v = { 0, 0, (float)e->l, (float)e->h, 0, 1 }; ID3D11ShaderResourceView *t[4]; static const float nul[4];
+    if (!s || !e->cible || !e->constantes) return;
+    e->c.T = (float)temps; ID3D11DeviceContext_UpdateSubresource(ctx, (ID3D11Resource *)e->constantes, 0, NULL, &e->c, 0, 0);
+    ID3D11DeviceContext_PSSetSamplers(ctx, 0, 4, l); ID3D11DeviceContext_RSSetState(ctx, trame);
+    ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &e->cible, NULL); ID3D11DeviceContext_RSSetViewports(ctx, 1, &v); ID3D11DeviceContext_PSSetConstantBuffers(ctx, 0, 1, &e->constantes); ID3D11DeviceContext_VSSetConstantBuffers(ctx, 0, 1, &e->constantes);
+    t[0] = NULL; t[1] = s->vues[0]; t[2] = s->vues[1] ? s->vues[1] : s->vues[0]; t[3] = s->vues[2]; ID3D11DeviceContext_PSSetShaderResources(ctx, 0, 4, t);
+    ID3D11DeviceContext_OMSetBlendState(ctx, NULL, nul, 0xffffffff); ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST); ID3D11DeviceContext_VSSetShader(ctx, vs_plein, NULL, 0); ID3D11DeviceContext_PSSetShader(ctx, s->ps, NULL, 0); ID3D11DeviceContext_Draw(ctx, 3, 0);
+    if (e->nb && s->vs_grains && s->ps_grains) { ID3D11DeviceContext_OMSetBlendState(ctx, melange, nul, 0xffffffff); ID3D11DeviceContext_IASetPrimitiveTopology(ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP); ID3D11DeviceContext_VSSetShader(ctx, s->vs_grains, NULL, 0); ID3D11DeviceContext_PSSetShader(ctx, s->ps_grains, NULL, 0); ID3D11DeviceContext_DrawInstanced(ctx, 4, e->nb, 0, 0); }
+}
+
+/* ---------- se placer derrière les icônes ---------- */
+static BOOL CALLBACK chercher_vue(HWND h, LPARAM p) { HWND v = FindWindowExW(h, NULL, L"SHELLDLL_DefView", NULL); if (v) { ((HWND *)p)[0] = v; ((HWND *)p)[1] = h; return FALSE; } return TRUE; }
+static BOOL CALLBACK ajouter_ecran(HMONITOR m, HDC dc, LPRECT r, LPARAM p) {
+    MONITORINFO i = { 0 }; Ecran *e = &ecrans[nb_ecrans]; (void)dc; (void)r; (void)p; i.cbSize = sizeof i;
+    if (nb_ecrans >= MAX_ECRANS || !GetMonitorInfoW(m, &i)) return TRUE;
+    memset(e, 0, sizeof *e); e->r = i.rcMonitor; e->principal = !!(i.dwFlags & MONITORINFOF_PRIMARY); nb_ecrans++; return TRUE;
+}
+static int placer(void) {
+    int i, x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN), w = GetSystemMetrics(SM_CXVIRTUALSCREEN), h = GetSystemMetrics(SM_CYVIRTUALSCREEN); HINSTANCE in = GetModuleHandleW(NULL); POINT o = { x, y };
+    nb_ecrans = 0;
+    if (mode_fenetre) { Ecran *e = &ecrans[0]; RECT r; memset(e, 0, sizeof *e); GetClientRect(fen_essai, &r); e->r = r; e->principal = 1; nb_ecrans = 1; fen_hote = fen_essai; x = y = 0; }
+    else {
+        HWND pro = FindWindowW(L"Progman", NULL), vue[2] = { 0 }, parent = pro; DWORD_PTR rep; int sureleve;
+        if (!pro) { journal(L"Bureau de Windows introuvable (pas de Progman) : impossible de se placer"); return 0; }
+        SendMessageTimeoutW(pro, 0x052C, 0xD, 1, SMTO_NORMAL, 1000, &rep);       /* demande à Windows de préparer la couche du fond */
+        sureleve = (GetWindowLongPtrW(pro, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) != 0;
+        EnumWindows(chercher_vue, (LPARAM)vue);
+        if (!vue[0]) { journal(L"Icônes du bureau introuvables (pas de SHELLDLL_DefView) : impossible de se placer"); return 0; }
+        if (!sureleve && vue[1] != pro) { HWND w2 = FindWindowExW(NULL, vue[1], L"WorkerW", NULL); if (w2) parent = w2; }
+        fen_hote = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (sureleve ? WS_EX_LAYERED : 0), NOM, L"", WS_POPUP | WS_DISABLED, x, y, w, h, NULL, NULL, in, NULL);
+        if (!fen_hote) { journal(L"Fenêtre de fond refusée (%lu)", GetLastError()); return 0; }
+        if (sureleve) SetLayeredWindowAttributes(fen_hote, 0, 255, LWA_ALPHA);
+        SetWindowLongPtrW(fen_hote, GWL_STYLE, WS_CHILD | WS_DISABLED | WS_CLIPCHILDREN);
+        if (!SetParent(fen_hote, parent)) { journal(L"Windows refuse la place derrière les icônes (%lu)", GetLastError()); DestroyWindow(fen_hote); fen_hote = NULL; return 0; }
+        /* si les icônes sont dans la même fenêtre que nous, on se range juste en dessous d'elles, jamais par-dessus */
+        ScreenToClient(parent, &o); if (!SetWindowPos(fen_hote, vue[1] == parent ? vue[0] : HWND_TOP, o.x, o.y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)) { journal(L"Fenêtre de fond impossible à afficher (%lu)", GetLastError()); return 0; }
+        journal(L"Placé derrière les icônes (%ls)", sureleve ? L"bureau de Windows 11 24H2 et plus" : L"bureau classique");
+        EnumDisplayMonitors(NULL, NULL, ajouter_ecran, 0);
+        if (!nb_ecrans) { journal(L"Aucun écran trouvé"); return 0; }
+        for (i = 1; i < nb_ecrans; i++) if (ecrans[i].principal) { Ecran t = ecrans[0]; ecrans[0] = ecrans[i]; ecrans[i] = t; }
+    }
+    for (i = 0; i < nb_ecrans; i++) {
+        Ecran *e = &ecrans[i]; wcscpy(e->cle, choix[i][0] ? choix[i] : choix[0][0] ? choix[0] : L"quai");
+        e->fen = CreateWindowExW(WS_EX_NOPARENTNOTIFY, NOM, L"", WS_CHILD | WS_VISIBLE | WS_DISABLED, e->r.left - x, e->r.top - y, e->r.right - e->r.left, e->r.bottom - e->r.top, fen_hote, NULL, in, NULL);
+        if (!e->fen) { journal(L"Écran %d : fenêtre refusée (%lu)", i + 1, GetLastError()); return 0; }
+        if (!preparer_ecran(e)) return 0;
+    }
+    return nb_ecrans > 0;
+}
+static void retirer(void) { int i; if (ctx) ID3D11DeviceContext_ClearState(ctx); for (i = 0; i < nb_ecrans; i++) fermer_ecran(&ecrans[i]); nb_ecrans = 0; if (ctx) ID3D11DeviceContext_Flush(ctx); if (fen_hote && !mode_fenetre) { HWND f = fen_hote; fen_hote = NULL; if (IsWindow(f)) DestroyWindow(f); } }
+
+/* ---------- savoir se taire ---------- */
+static BOOL CALLBACK couvre(HWND h, LPARAM p) {
+    int i, cache = 0; MONITORINFO m = { 0 }; (void)p; m.cbSize = sizeof m;
+    if (!IsWindowVisible(h) || IsIconic(h) || !IsZoomed(h)) return TRUE;
+    DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cache, sizeof cache); if (cache) return TRUE;
+    if (GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_LAYERED) { BYTE al = 255; DWORD f = 0; if (GetLayeredWindowAttributes(h, NULL, &al, &f) && (f & LWA_ALPHA) && al < 255) return TRUE; }
+    if (!GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &m)) return TRUE;
+    for (i = 0; i < nb_ecrans; i++) if (EqualRect(&ecrans[i].r, &m.rcMonitor)) ecrans[i].cache = 1;
+    return TRUE;
+}
+static int plein_ecran(void) {     /* un jeu ou un film occupe tout un écran */
+    HWND f = GetForegroundWindow(); wchar_t c[64] = L""; RECT r; MONITORINFO m = { 0 }; m.cbSize = sizeof m;
+    if (!f || f == GetShellWindow() || f == GetDesktopWindow()) return 0;
+    GetClassNameW(f, c, 63); if (!wcscmp(c, L"WorkerW") || !wcscmp(c, L"Progman") || !wcscmp(c, L"Shell_TrayWnd") || !wcscmp(c, L"XamlExplorerHostIslandWindow") || !wcscmp(c, L"Windows.UI.Core.CoreWindow")) return 0;
+    /* une fenêtre agrandie ordinaire déborde aussi d'un écran sans barre des tâches : « couvre » la traite écran par écran */
+    if (IsZoomed(f) && (GetWindowLongPtrW(f, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) return 0;
+    if (!GetWindowRect(f, &r) || !GetMonitorInfoW(MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST), &m)) return 0;
+    return r.left <= m.rcMonitor.left && r.top <= m.rcMonitor.top && r.right >= m.rcMonitor.right && r.bottom >= m.rcMonitor.bottom;
+}
+static const wchar_t *raison_pause(void) {
+    QUERY_USER_NOTIFICATION_STATE q; LASTINPUTINFO l = { 0 }; SYSTEM_POWER_STATUS p; int i, n = 0; l.cbSize = sizeof l;
+    if (pause_voulue) return L"pause demandée";
+    if (mode_fenetre || essai) return NULL;
+    if (ecran_eteint) return L"écran éteint";
+    if (SUCCEEDED(SHQueryUserNotificationState(&q))) { if (q == QUNS_NOT_PRESENT) return L"session verrouillée"; if (q == QUNS_RUNNING_D3D_FULL_SCREEN || q == QUNS_PRESENTATION_MODE) return L"jeu en plein écran"; }
+    if (plein_ecran()) return L"jeu ou film en plein écran";
+    if (sommeil && GetLastInputInfo(&l) && GetTickCount() - l.dwTime > (DWORD)sommeil * 1000) return L"personne devant le PC";
+    if (GetSystemPowerStatus(&p) && p.SystemStatusFlag) return L"économiseur de batterie";
+    for (i = 0; i < nb_ecrans; i++) ecrans[i].cache = 0;
+    EnumWindows(couvre, 0); for (i = 0; i < nb_ecrans; i++) n += ecrans[i].cache;
+    return n && n == nb_ecrans ? L"bureau entièrement caché" : NULL;
+}
+
+/* ---------- réglages et icône près de l'horloge ---------- */
+static void lire_reglages(void) {
+    wchar_t ch[MAX_PATH]; char *d, *l; chemin(ch, L"%ls\\reglages.txt", dossier); if (!(d = lire(ch, NULL))) return;
+    for (l = strtok(d, "\r\n"); l; l = strtok(NULL, "\r\n")) { int i, v; char s[40]; wchar_t w[40] = { 0 }; if (sscanf(l, "ecran%d = %31s", &i, s) == 2 && i >= 1 && i <= MAX_ECRANS) { MultiByteToWideChar(CP_UTF8, 0, s, -1, w, 32); if (nom_valide(w)) wcscpy(choix[i - 1], w); } else if (sscanf(l, "ips = %d", &v) == 1 && v >= 5 && v <= 60) ips = v; else if (sscanf(l, "sommeil = %d", &v) == 1 && v >= 0) sommeil = v; else if (sscanf(l, "eco = %d", &v) == 1) eco = !!v; }
+    HeapFree(GetProcessHeap(), 0, d);
+}
+static void garder_reglages(void) {
+    wchar_t ch[MAX_PATH]; char t[600]; int i, n = 0; HANDLE h; DWORD e; if (mode_fenetre || essai) return;
+    n += sprintf(t + n, "# Réglages de CYBEROS Fond. Un fond par écran, écran principal d'abord.\r\n"); for (i = 0; i < MAX_ECRANS; i++) if (choix[i][0]) n += sprintf(t + n, "ecran%d = %ls\r\n", i + 1, choix[i]);
+    n += sprintf(t + n, "ips = %d\r\nsommeil = %d\r\neco = %d\r\n", ips, sommeil, eco);
+    chemin(ch, L"%ls\\reglages.txt", dossier); h = CreateFileW(ch, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { WriteFile(h, t, n, &e, NULL); CloseHandle(h); }
+}
+static void changer(int ec, const wchar_t *cle) { Ecran *e = &ecrans[ec]; Scene *a = e->scene, *n; if (!(n = prendre_scene(cle))) return; e->scene = n; rendre_scene(a); wcscpy(e->cle, cle); cadrer(e); peindre = 1;
+    for (ec = 0; ec < nb_ecrans; ec++) wcscpy(choix[ec], ecrans[ec].cle);      /* sinon un écran sans choix prendrait celui du premier */
+    garder_reglages(); }
+static void menu(HWND f) {
+    HMENU m = CreatePopupMenu(), s; POINT p; int i, j, r; wchar_t t[120]; static const int V[] = { 10, 15, 30 };
+    for (i = 0; i < nb_ecrans; i++) { s = CreatePopupMenu(); for (j = 0; j < nb_scenes; j++) AppendMenuW(s, MF_STRING | (wcscmp(scenes[j].cle, ecrans[i].cle) ? 0 : MF_CHECKED), 1000 + i * 100 + j, scenes[j].nom); _snwprintf(t, 119, L"Fond de l’écran %d (%d x %d)", i + 1, (int)(ecrans[i].r.right - ecrans[i].r.left), (int)(ecrans[i].r.bottom - ecrans[i].r.top)); AppendMenuW(m, MF_POPUP, (UINT_PTR)s, t); }
+    s = CreatePopupMenu(); for (i = 0; i < 3; i++) { _snwprintf(t, 119, L"%d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips == V[i] ? MF_CHECKED : 0), 10 + i, t); } AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Fluidité");
+    AppendMenuW(m, MF_STRING | (eco ? MF_CHECKED : 0), 20, L"Image allégée sur les grands écrans"); AppendMenuW(m, MF_STRING | (sommeil ? MF_CHECKED : 0), 21, L"S’endormir après 2 minutes"); AppendMenuW(m, MF_STRING | (pause_voulue ? MF_CHECKED : 0), 22, L"Pause"); AppendMenuW(m, MF_SEPARATOR, 0, NULL); AppendMenuW(m, MF_STRING, 23, L"Quitter");
+    GetCursorPos(&p); SetForegroundWindow(f); r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, f, NULL); PostMessageW(f, WM_NULL, 0, 0); DestroyMenu(m);
+    if (r >= 1000) { i = (r - 1000) / 100; j = (r - 1000) % 100; if (i < nb_ecrans && j < nb_scenes) changer(i, scenes[j].cle); }
+    else if (r >= 10 && r < 13) ips = V[r - 10]; else if (r == 20) { eco = !eco; refaire = 1; } else if (r == 21) sommeil = sommeil ? 0 : 120; else if (r == 22) pause_voulue = !pause_voulue; else if (r == 23) PostQuitMessage(0);
+    if (r && r != 23 && r != 22) garder_reglages();
+}
+static LRESULT CALLBACK fenetre(HWND f, UINT m, WPARAM w, LPARAM l) {
+    if (f == fen_base) {
+        if (m == msg_barre && msg_barre) { if (icone.cbSize) Shell_NotifyIconW(NIM_ADD, &icone); refaire = 2; return 0; }
+        switch (m) {
+        case WM_ICONE: if (LOWORD(l) == WM_RBUTTONUP || LOWORD(l) == WM_LBUTTONUP || LOWORD(l) == WM_CONTEXTMENU) menu(f); return 0;
+        case WM_FERMER: case WM_CLOSE: PostQuitMessage(0); return 0;
+        case WM_ENDSESSION: if (w) PostQuitMessage(0); return 0;
+        case WM_DISPLAYCHANGE: refaire = 1; return 0;
+        case WM_POWERBROADCAST: if (w == PBT_POWERSETTINGCHANGE) { POWERBROADCAST_SETTING *s = (POWERBROADCAST_SETTING *)l; if (IsEqualGUID(&s->PowerSetting, &GUID_CONSOLE_DISPLAY_STATE)) ecran_eteint = !s->Data[0]; } return TRUE;
+        }
+    }
+    if (f == fen_essai && m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    if (m == WM_NCHITTEST && f != fen_essai && f != fen_base) return HTTRANSPARENT;
+    if (m == WM_ERASEBKGND) return 1;
+    return DefWindowProcW(f, m, w, l);
+}
+
+/* ---------- mesures ---------- */
+static void chrono_debut(int i) { D3D11_QUERY_DESC q = { D3D11_QUERY_TIMESTAMP_DISJOINT, 0 }; Chrono *c = &chronos[i]; if (!c->d) { ID3D11Device_CreateQuery(app, &q, &c->d); q.Query = D3D11_QUERY_TIMESTAMP; ID3D11Device_CreateQuery(app, &q, &c->a); ID3D11Device_CreateQuery(app, &q, &c->b); } if (!c->d || !c->a || !c->b) return; ID3D11DeviceContext_Begin(ctx, (ID3D11Asynchronous *)c->d); ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)c->a); c->occupe = 1; }
+static void chrono_fin(int i) { Chrono *c = &chronos[i]; if (c->occupe) { ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)c->b); ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)c->d); c->occupe = 2; } }
+static void chrono_lire(int i) { Chrono *c = &chronos[i]; D3D11_QUERY_DATA_TIMESTAMP_DISJOINT d; UINT64 a, b; if (c->occupe != 2) return; if (ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)c->d, &d, sizeof d, 0) == S_OK && ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)c->a, &a, 8, 0) == S_OK && ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)c->b, &b, 8, 0) == S_OK) { if (!d.Disjoint && d.Frequency) { gpu_ms += 1000.0 * (double)(b - a) / (double)d.Frequency; gpu_n++; } c->occupe = 0; } }
+static double cpu_s(void) { FILETIME a, b, k, u; ULARGE_INTEGER x, y; GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u); x.LowPart = k.dwLowDateTime; x.HighPart = k.dwHighDateTime; y.LowPart = u.dwLowDateTime; y.HighPart = u.dwHighDateTime; return (double)(x.QuadPart + y.QuadPart) / 1e7; }
+static void ecrire_mesures(double duree, int images, double cpu) {
+    wchar_t ch[MAX_PATH]; char t[1500], carte[400] = ""; int n = 0, i; HANDLE h; DWORD e; PROCESS_MEMORY_COUNTERS_EX m = { 0 }; IDXGIDevice *x = NULL; IDXGIAdapter *a = NULL; DXGI_ADAPTER_DESC d; double g = gpu_n ? gpu_ms / gpu_n : 0;
+    memset(&d, 0, sizeof d); ID3D11Device_QueryInterface(app, &IID_IDXGIDevice, (void **)&x); if (x) { IDXGIDevice_GetAdapter(x, &a); if (a) IDXGIAdapter_GetDesc(a, &d); } LIBERER(a); LIBERER(x);
+    m.cb = sizeof m; GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&m, sizeof m);
+    WideCharToMultiByte(CP_UTF8, 0, d.Description, -1, carte, sizeof carte - 1, NULL, NULL);     /* « %ls » perdrait le ™ et les accents */
+    n += sprintf(t + n, "Carte graphique : %s\r\nDurée : %.1f s\r\n", carte, duree);
+    for (i = 0; i < nb_ecrans; i++) n += sprintf(t + n, "Écran %d : %ls, calculé en %d x %d\r\n", i + 1, ecrans[i].cle, ecrans[i].l, ecrans[i].h);
+    n += sprintf(t + n, "Images par seconde : %.1f\r\nCarte graphique par image : %.3f ms (%d mesures), soit %.2f %% de son temps\r\nProcesseur : %.2f %% d'un coeur\r\nMémoire privée : %.1f Mo\r\n", images / duree, g, gpu_n, g * images / duree / 10, 100 * cpu / duree, m.PrivateUsage / 1048576.0);
+    chemin(ch, L"%ls\\mesures.txt", dossier); h = CreateFileW(ch, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { WriteFile(h, t, n, &e, NULL); CloseHandle(h); }
+}
+
+/* ---------- boucle ---------- */
+int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
+    int n, i, arret = 0, images = 0, tour = 0, trim = 0, chauffe, code = 0; LPWSTR *a = CommandLineToArgvW(GetCommandLineW(), &n); WNDCLASSW c; HANDLE verrou = NULL, minuteur; MSG m; double der, debut, cpu0 = 0, suivante, verif = 0; const wchar_t *dort = NULL; HPOWERNOTIFY pn = NULL; (void)av; (void)cmd; (void)mont;
+    GetModuleFileNameW(NULL, dossier, MAX_PATH - 1); *wcsrchr(dossier, L'\\') = 0;
+    { typedef BOOL (WINAPI *F)(HANDLE); F f = (F)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"); if (f) f((HANDLE)DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
+    lire_reglages();
+    for (i = 1; i < n; i++) {
+        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--eco")) eco = 1;
+        /* jamais « ++i » dans max() ou min() : ce sont des macros, qui l'évalueraient deux fois */
+        else if (!wcscmp(a[i], L"--essai") && i + 1 < n) { int v = _wtoi(a[++i]); essai = v < 2 ? 2 : v; }
+        else if (!wcscmp(a[i], L"--ips") && i + 1 < n) { int v = _wtoi(a[++i]); if (v >= 5 && v <= 60) ips = v; }
+        else if (!wcscmp(a[i], L"--scene") && i + 1 < n) { int k = 0; wchar_t *s = a[++i], *v; for (; s && k < MAX_ECRANS; s = v, k++) { if ((v = wcschr(s, L','))) *v++ = 0; if (nom_valide(s)) wcscpy(choix[k], s); } }
+    }
+    LocalFree(a);
+    if (arret) { HWND f = NULL; while ((f = FindWindowExW(NULL, f, L"CYBEROS Fond base", NULL))) PostMessageW(f, WM_FERMER, 0, 0); return 0; }
+    /* l'essai en fenêtre ne prend pas le verrou : il n'empêche pas le vrai fond de démarrer */
+    if (!mode_fenetre) { verrou = CreateMutexW(NULL, TRUE, L"Local\\CYBEROS_Fond"); if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(verrou); return 0; } }
+    journal(L"Démarrage"); CoInitializeEx(NULL, COINIT_APARTMENTTHREADED); CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void **)&wic); lister_scenes();
+    if (!wic || !nb_scenes) { journal(L"Aucun fond trouvé dans le dossier scenes"); return 2; }
+    memset(&c, 0, sizeof c); c.lpfnWndProc = fenetre; c.hInstance = in; c.lpszClassName = NOM; c.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); RegisterClassW(&c); c.lpszClassName = L"CYBEROS Fond base"; RegisterClassW(&c);
+    msg_barre = RegisterWindowMessageW(L"TaskbarCreated"); fen_base = CreateWindowExW(WS_EX_TOOLWINDOW, L"CYBEROS Fond base", NOM, WS_POPUP, 0, 0, 0, 0, NULL, NULL, in, NULL);
+    if (mode_fenetre) fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40, 1296, 759, NULL, NULL, in, NULL);
+    SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+    if (!ouvrir_carte() || !placer()) { journal(L"Impossible de démarrer, je me ferme"); retirer(); fermer_carte(); return 3; }
+    if (!mode_fenetre && !essai) {
+        pn = RegisterPowerSettingNotification(fen_base, &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
+        icone.cbSize = sizeof icone; icone.hWnd = fen_base; icone.uID = 1; icone.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP; icone.uCallbackMessage = WM_ICONE; icone.hIcon = LoadIconW(in, MAKEINTRESOURCEW(1)); if (!icone.hIcon) icone.hIcon = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION); wcscpy(icone.szTip, NOM); Shell_NotifyIconW(NIM_ADD, &icone);
+    }
+    minuteur = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS); if (!minuteur) minuteur = CreateWaitableTimerExW(NULL, NULL, 0, TIMER_ALL_ACCESS);
+    der = suivante = debut = horloge(); temps = 3; chauffe = essai != 0; peindre = 1;
+    for (;;) {
+        double t, pas; LARGE_INTEGER q;
+        while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) goto fin; TranslateMessage(&m); DispatchMessageW(&m); }
+        if (!mode_fenetre && !essai && fen_hote && !IsWindow(fen_hote)) refaire = 2;       /* l'explorateur a redémarré */
+        if (app && ID3D11Device_GetDeviceRemovedReason(app) != S_OK) { journal(L"Carte graphique perdue, je recommence"); retirer(); fermer_carte(); refaire = 1; }
+        if (refaire) {
+            int r = refaire; refaire = 0; retirer(); Sleep(r == 2 ? 1500 : 400);
+            if ((!app && !ouvrir_carte()) || !placer()) {      /* bureau ou pilote pas encore revenu : on réessaie */
+                retirer(); if (essai) { code = 3; break; }
+                muet = 1; Sleep(2000); refaire = 2; continue;
+            }
+            if (muet) { muet = 0; journal(L"De nouveau en place"); }
+            verif = 0; peindre = 1;
+        }
+        t = horloge();
+        if (t - verif > (dort ? .6 : 1.0)) { const wchar_t *r = raison_pause(); verif = t; if ((r && !dort) || (!r && dort)) journal(r ? L"Pause : %ls" : L"Reprise", r); dort = r; if (!r) trim = 0; }
+        /* un message réveille l'attente avant l'heure : on ne dessine pas pour autant, sinon la cadence s'emballe */
+        if (!peindre && t < suivante - .001) {
+            q.QuadPart = -(LONGLONG)((suivante - t) * 1e7);
+            SetWaitableTimer(minuteur, &q, 0, NULL, NULL, FALSE); MsgWaitForMultipleObjects(1, &minuteur, FALSE, 2000, QS_ALLINPUT); continue;
+        }
+        if (dort) vitesse = 0; else vitesse += (1 - vitesse) * min(1, (t - der) * 3.5);
+        temps = fmod(temps + min(.2, t - der) * vitesse, 3600); der = t;
+        pas = dort ? .6 : 1.0 / ips; suivante += pas; if (suivante < t) suivante = t + pas;
+        if (!dort || peindre) {                                 /* en pause : une seule image après un changement, pour ne pas rester noir */
+            int k = essai ? tour % 4 : -1; if (k >= 0) chrono_lire(k); if (k >= 0 && !chronos[k].occupe) chrono_debut(k); else k = -1;
+            for (i = 0; i < nb_ecrans; i++) if (peindre || !ecrans[i].cache) dessiner(&ecrans[i]);
+            if (k >= 0) chrono_fin(k);
+            for (i = 0; i < nb_ecrans; i++) if (peindre || !ecrans[i].cache) IDXGISwapChain1_Present(ecrans[i].chaine, i ? 0 : 1, 0);
+            peindre = 0; images++; tour++;
+            if (chauffe && horloge() - debut >= 1) { chauffe = 0; debut = horloge(); cpu0 = cpu_s(); images = 0; gpu_ms = 0; gpu_n = 0; }   /* la première seconde ne compte pas */
+            else if (essai && !chauffe && horloge() - debut >= essai) { ecrire_mesures(horloge() - debut, images, cpu_s() - cpu0); break; }
+        } else if (++trim == 15) { IDXGIDevice3 *x = NULL; if (SUCCEEDED(ID3D11Device_QueryInterface(app, &IID_IDXGIDevice3, (void **)&x))) { ID3D11DeviceContext_ClearState(ctx); IDXGIDevice3_Trim(x); LIBERER(x); } }
+    }
+fin:
+    muet = 0; journal(L"Fermeture"); if (icone.cbSize) Shell_NotifyIconW(NIM_DELETE, &icone); if (pn) UnregisterPowerSettingNotification(pn);
+    retirer(); fermer_carte(); LIBERER(wic); CoUninitialize(); if (minuteur) CloseHandle(minuteur); if (verrou) CloseHandle(verrou); return code;
+}

@@ -1,0 +1,8 @@
+*.exe
+!.gitkeep
+fabrique/
+resultats/
+moteur/journal.txt
+moteur/mesures.txt
+moteur/reglages.txt
+__pycache__/

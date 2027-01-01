@@ -1,0 +1,716 @@
+[
+ {
+  "reglage": "DisableTelemetry",
+  "fichier": "Disable_Telemetry.reg",
+  "annulation": "Enable_Telemetry.reg",
+  "fonction": "Disable-TelemetryScheduledTasks",
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+    "\"Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+    "\"TailoredExperiencesWithDiagnosticDataEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+    "\"HasAccepted\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Input\\TIPC",
+    "\"Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\InputPersonalization",
+    "\"RestrictImplicitInkCollection\"=dword:00000001"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\InputPersonalization",
+    "\"RestrictImplicitTextCollection\"=dword:00000001"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\InputPersonalization\\TrainedDataStore",
+    "\"HarvestContacts\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Personalization\\Settings",
+    "\"AcceptedPrivacyPolicy\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+    "\"AllowTelemetry\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"Start_TrackProgs\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+    "\"PublishUserActivities\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+    "\"UploadUserActivities\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\SOFTWARE\\Microsoft\\Siuf\\Rules",
+    "\"NumberOfSIUFInPeriod\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\SOFTWARE\\Microsoft\\Siuf\\Rules",
+    "\"PeriodInNanoSeconds\"=-"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+    "\"DoNotShowFeedbackNotifications\"=dword:00000001"
+   ],
+   [
+    "hkey_users\\default\\Control Panel\\International\\User Profile",
+    "\"HttpAcceptLanguageOptOut\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat",
+    "\"AITEnable\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"PersonalizationReportingEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"DiagnosticData\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\DiagTrack",
+    "\"Start\"=dword:00000004"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WerSvc",
+    "\"Start\"=dword:00000004"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableSuggestions",
+  "fichier": "Disable_Windows_Suggestions.reg",
+  "annulation": "Enable_Windows_Suggestions.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-310093Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-338388Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SystemPaneSuggestionsEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"Start_IrisRecommendations\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-338389Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SoftLandingEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-338393Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-353694Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-353696Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-353698Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\SystemSettings\\AccountNotifications",
+    "\"EnableAccountNotifications\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+    "\"ScoobeSystemSettingEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"ShowSyncProviderNotifications\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SilentInstalledAppsEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"PreInstalledAppsEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"OemPreInstalledAppsEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.Suggested",
+    "\"Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Mobility",
+    "\"OptedIn\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"Start_AccountNotifications\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.BackupReminder",
+    "\"Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\CDP",
+    "\"EnablePromotionalAppsForShare\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+    "\"DisableCopilotPinScreen\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+    "\"DisableGetStarted\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+    "\"HideRecommendedPersonalizedSites\"=dword:00000001"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableLockscreenTips",
+  "fichier": "Disable_Lockscreen_Tips.reg",
+  "annulation": "Enable_Lockscreen_Tips.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"SubscribedContent-338387Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+    "\"RotatingLockScreenOverlayEnabled\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableSettings365Ads",
+  "fichier": "Disable_Settings_365_Ads.reg",
+  "annulation": "Enable_Settings_365_Ads.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+    "\"DisableConsumerAccountStateContent\"=dword:00000001"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableEdgeAds",
+  "fichier": "Disable_Edge_Ads_And_Suggestions.reg",
+  "annulation": "Enable_Edge_Ads_And_Suggestions.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"NewTabPageContentEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"NewTabPageHideDefaultTopSites\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"EdgeShoppingAssistantEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"TabServicesEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"AlternateErrorPagesEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"UserFeedbackAllowed\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"ShowRecommendationsEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"WalletDonationEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"HideFirstRunExperience\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"ShowMicrosoftRewards\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"DefaultBrowserSettingEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"DefaultBrowserSettingsCampaignEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"SpotlightExperiencesAndRecommendationsEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"ShowAcrobatSubscriptionButton\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"AddressBarTrendingSuggestEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"ShowPDFDefaultRecommendationsEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"MicrosoftEdgeInsiderPromotionEnabled\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableEdgeAI",
+  "fichier": "Disable_Edge_AI_Features.reg",
+  "annulation": "Enable_Edge_AI_Features.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"CopilotCDPPageContext\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"CopilotPageContext\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"HubsSidebarEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"Microsoft365CopilotChatIconEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"EdgeEntraCopilotPageContext\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"EdgeHistoryAISearchEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"ComposeInlineEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"GenAILocalFoundationalModelSettings\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"NewTabPageBingChatEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"BuiltInAIAPIsEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"AIGenThemesEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"ShareBrowsingHistoryWithCopilotSearchAllowed\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"CopilotCoworkToolActionsEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"CopilotAddressBarSuggestionsEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"CopilotNewTabPageEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"M365LinksAutoOpenCopilotEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"RemixAvailability\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"BlueprintGWAAvailability\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableEdgeStartup",
+  "fichier": "Disable_Edge_Startup.reg",
+  "annulation": "Allow_Edge_Startup.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"StartupBoostEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+    "\"BackgroundModeEnabled\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableCopilot",
+  "fichier": "Disable_Copilot.reg",
+  "annulation": "Enable_Copilot.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"ShowCopilotButton\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+    "\"TurnOffWindowsCopilot\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+    "\"TurnOffWindowsCopilot\"=dword:00000001"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"CopilotPWAPin\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"TaskbarCompanion\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"ShowCopilotNudges\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+    "\"{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}\"=\"\""
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableOfficeCopilot",
+  "fichier": "Disable_Office_Copilot.reg",
+  "annulation": "Enable_Office_Copilot.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Office\\16.0\\Word\\Options",
+    "\"EnableCopilot\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Office\\16.0\\Excel\\Options",
+    "\"EnableCopilot\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Office\\16.0\\PowerPoint\\Options",
+    "\"Enable Copilot in Settings\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
+    "\"CopilotEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
+    "\"CopilotNotebooksEnabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
+    "\"CopilotSkittleEnabled\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableRecall",
+  "fichier": "Disable_AI_Recall.reg",
+  "annulation": "Enable_AI_Recall.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+    "\"DisableAIDataAnalysis\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+    "\"DisableAIDataAnalysis\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+    "\"AllowRecallEnablement\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+    "\"TurnOffSavingSnapshots\"=dword:00000001"
+   ],
+   [
+    "hkey_users\\default\\Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+    "\"DisableClickToDo\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+    "\"DisableClickToDo\"=dword:00000001"
+   ],
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"RecallPin\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableAISvcAutoStart",
+  "fichier": "Disable_AI_Service_Auto_Start.reg",
+  "annulation": "Enable_AI_Service_Auto_Start.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WSAIFabricSvc",
+    "\"Start\"=dword:00000003"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisablePaintAI",
+  "fichier": "Disable_Paint_AI_Features.reg",
+  "annulation": "Enable_Paint_AI_Features.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+    "\"DisableCocreator\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+    "\"DisableGenerativeFill\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+    "\"DisableImageCreator\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+    "\"DisableGenerativeErase\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+    "\"DisableRemoveBackground\"=dword:00000001"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableNotepadAI",
+  "fichier": "Disable_Notepad_AI_Features.reg",
+  "annulation": "Enable_Notepad_AI_Features.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\WindowsNotepad",
+    "\"DisableAIFeatures\"=dword:00000001"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableBing",
+  "fichier": "Disable_Bing_Cortana_In_Search.reg",
+  "annulation": "Enable_Bing_Cortana_In_Search.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+    "\"DisableSearchBoxSuggestions\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+    "\"AllowCortana\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+    "\"CortanaConsent\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableCloudSearch",
+  "fichier": "Disable_Cloud_Search.reg",
+  "annulation": "Enable_Cloud_Search.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+    "\"AllowCloudSearch\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableStoreSearchSuggestions",
+  "fichier": "Disable_Store_Search_Suggestions.reg",
+  "annulation": "Enable_Store_Search_Suggestions.reg",
+  "fonction": "Disable-StoreSearchSuggestions",
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+    "\"IsStoreSuggestionsEnabled\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableStartRecommended",
+  "fichier": "Disable_Start_Recommended.reg",
+  "annulation": "Enable_Start_Recommended.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+    "\"HideRecommendedSection\"=dword:00000001"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableWidgets",
+  "fichier": null,
+  "annulation": null,
+  "fonction": "Stop-WidgetProcesses",
+  "valeurs": []
+ },
+ {
+  "reglage": "DisableDVR",
+  "fichier": "Disable_DVR.reg",
+  "annulation": "Enable_DVR.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\System\\GameConfigStore",
+    "\"GameDVR_Enabled\"=dword:00000000"
+   ],
+   [
+    "hkey_users\\default\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+    "\"AppCaptureEnabled\"=dword:00000000"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+    "\"AllowGameDVR\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableStickyKeys",
+  "fichier": null,
+  "annulation": null,
+  "fonction": "Disable-StickyKeysShortcut",
+  "valeurs": []
+ },
+ {
+  "reglage": "DisableDeliveryOptimization",
+  "fichier": "Disable_Delivery_Optimization.reg",
+  "annulation": "Enable_Delivery_Optimization.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_USERS\\S-1-5-20\\Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings",
+    "\"DownloadMode\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "PreventUpdateAutoReboot",
+  "fichier": "Prevent_Auto_Reboot.reg",
+  "annulation": "Allow_Auto_Reboot.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+    "\"NoAutoRebootWithLoggedOnUsers\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+    "\"AUOptions\"=dword:00000004"
+   ]
+  ]
+ },
+ {
+  "reglage": "DisableDeviceAutoAppDownload",
+  "fichier": "Disable_Device_Auto_App_Download.reg",
+  "annulation": "Enable_Device_Auto_App_Download.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata",
+    "\"PreventDeviceMetadataFromNetwork\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
+    "\"DisableCoInstallers\"=dword:00000001"
+   ],
+   [
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+    "\"DisableWpbtExecution\"=dword:00000001"
+   ]
+  ]
+ },
+ {
+  "reglage": "ShowKnownFileExt",
+  "fichier": "Show_Extensions_For_Known_File_Types.reg",
+  "annulation": "Hide_Extensions_For_Known_File_Types.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+    "\"HideFileExt\"=dword:00000000"
+   ]
+  ]
+ },
+ {
+  "reglage": "EnableEndTask",
+  "fichier": "Enable_End_Task.reg",
+  "annulation": "Disable_End_Task.reg",
+  "fonction": null,
+  "valeurs": [
+   [
+    "hkey_users\\default\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+    "\"TaskbarEndTask\"=dword:00000001"
+   ]
+  ]
+ }
+]

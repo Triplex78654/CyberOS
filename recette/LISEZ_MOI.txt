@@ -1,0 +1,12 @@
+CYBEROS, recette de nettoyage de Windows 11
+Préparée le 1er janvier 2027. Rien n'a encore été appliqué sur un vrai Windows.
+
+CYBEROS_profil_nettoyage.json   le profil : 25 réglages, 58 applis
+controle_registre.json          chaque valeur de registre écrite, réglage par réglage
+essai_profil.ps1                l'essai qui fait lire le profil par le code de Win11Debloat
+
+Le profil s'utilise avec Win11Debloat (libre) : https://github.com/Raphire/Win11Debloat
+Premier passage toujours à blanc, sans rien modifier :
+  .\Win11Debloat.ps1 -Config .\CYBEROS_profil_nettoyage.json -WhatIf
+
+Ensuite : Windows jetable, puis image complète du disque, puis ton PC.
