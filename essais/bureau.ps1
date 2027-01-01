@@ -16,17 +16,19 @@ function Regler-Bureau([string[]]$plus) { Set-Content "$cfg/config.ini" -Encodin
 function Fermer { Start-Process $exe '--quit'; Start-Sleep 6; if (Get-Process deskglaze -ErrorAction SilentlyContinue) { Dire 'DeskGlaze ne s''est pas fermé tout seul'; Stop-Process -Name deskglaze -Force; Start-Sleep 2 } }
 
 $bilan = [ordered]@{}; Degager; $bilan.repos = Cout 'dwm' 10
-$j = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\jouer.ps1", '-Duree', '400'; Start-Sleep 4; Dire "lecteur d'essai : $(Get-Content "$env:TEMP\jouer.txt" -ErrorAction SilentlyContinue)"
+$j = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\jouer.ps1", '-Duree', '400'; $presence = Presence
+foreach ($n in 1..30) { Start-Sleep 1; if (Test-Path "$env:TEMP\jouer.txt") { break } }; Dire "lecteur d'essai : $(Get-Content "$env:TEMP\jouer.txt" -ErrorAction SilentlyContinue)"
 
 Dire "`n== Le gadget seul"; Regler-Bureau 'dock=0', 'bar=0', 'hide_taskbar=0'
 Start-Process $exe; Start-Sleep 18; Degager; $bilan.gadgetVivant = [bool](Get-Process deskglaze -ErrorAction SilentlyContinue); Dire "DeskGlaze en marche : $($bilan.gadgetVivant)"; Photo 'b1_gadget'
-$bilan.gadget = Cout 'deskglaze', 'dwm' 20; Tableau $bilan.gadget; Fermer
+$bilan.gadget = @(Cout 'deskglaze', 'dwm' 20); Tableau $bilan.gadget; Fermer
 
 Dire "`n== Bureau complet : fond animé, barre, Dock en verre liquide, gadget"; Regler-Bureau 'dock=1', 'bar=1', 'hide_taskbar=1', 'style=1', 'bar_style=1', 'live_wallpaper=1'
 $f = Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--scene', 'cerisiers' -WorkingDirectory $Moteur -PassThru; Start-Sleep 6; Start-Process $exe; Start-Sleep 20; Degager; Photo 'b2_bureau_complet'
-$bilan.complet = Cout 'cyberos_fond', 'deskglaze', 'dwm' 20; Tableau $bilan.complet; $bilan.completVivant = -not $f.HasExited -and [bool](Get-Process deskglaze -ErrorAction SilentlyContinue)
+$bilan.complet = @(Cout 'cyberos_fond', 'deskglaze', 'dwm' 20); Tableau $bilan.complet; $bilan.completVivant = -not $f.HasExited -and [bool](Get-Process deskglaze -ErrorAction SilentlyContinue)
 Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--arret' -WorkingDirectory $Moteur; Start-Sleep 3; Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--scene', 'bus' -WorkingDirectory $Moteur; Start-Sleep 8; Photo 'b3_autre_fond'
 Start-Process (Join-Path $Moteur 'cyberos_fond.exe') -ArgumentList '--arret' -WorkingDirectory $Moteur; Fermer; if (-not $j.HasExited) { Stop-Process -Id $j.Id -Force }; Start-Sleep 3; Photo 'b4_remis_comme_avant'
 if (Test-Path "$cfg/log.txt") { Copy-Item "$cfg/log.txt" "$Sortie/deskglaze_journal.txt" }; if (Test-Path "$cfg/config.ini") { Copy-Item "$cfg/config.ini" "$Sortie/deskglaze_config.txt" }
+Stop-Job $presence; if (Test-Path "$Sortie/deskglaze_journal.txt") { Dire "`n== Journal de DeskGlaze"; Get-Content "$Sortie/deskglaze_journal.txt" -Encoding utf8 | Select-Object -First 40 | ForEach-Object { Dire "    $_" } }
 $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8
 if (-not $bilan.gadgetVivant -or -not $bilan.completVivant) { Dire 'AU MOINS UN ESSAI A ÉCHOUÉ'; exit 1 }; Dire 'Le bureau complet a tourné.'

@@ -1,0 +1,113 @@
+# CYBEROS
+
+[English](README.md) · **Français**
+
+[![Licence : MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Un projet personnel pour rendre un PC sous Windows 11 beau, léger, sûr et prêt à jouer.
+
+**C'est un projet en cours. Il n'est pas prêt pour un usage quotidien.** Toute aide est la bienvenue.
+
+![La maquette dans un navigateur : on déplace un gadget sur un fond animé et le verre courbe l'image, puis des pétales et de la pluie tombent sur deux autres fonds](docs/apercu.webp)
+
+Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
+
+## Les quatre parties
+
+État au 1er janvier 2027.
+
+| Partie | Ce que c'est | Ce qui marche | Ce qui manque ou n'est pas essayé |
+|---|---|---|---|
+| [Maquette de l'interface](bureau/) | Une seule page HTML : verre liquide en WebGL2, 11 fonds animés doucement, des gadgets, un panneau de réglages appelé « Atelier » | 56 essais automatiques réussis dans Chromium. Affichage vérifié dans WebKitGTK | Pas essayée sur un vrai iPhone. La musique, les mesures et les machines virtuelles sont simulées |
+| [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 400 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique | Pas essayé sur un PC avec carte graphique, en 4K ou avec plusieurs écrans |
+| [Gadget musique](gadgets/cyberos-musique/) | Une extension pour [DeskGlaze](https://github.com/perfree/deskglaze) : ce que joue Windows, la barre d'avance, les commandes, les paroles | Démarre dans DeskGlaze 0.3.1 sur Windows 11 25H2 | Pas essayée avec Spotify ou un navigateur qui joue |
+| [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches, les vieux composants et les langues inutilisées | Niveau 1 appliqué sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après | Niveau 2 en cours d'essai. Rien n'a été appliqué sur un PC utilisé tous les jours |
+
+### La maquette
+
+- Le verre courbe l'image sur ses bords, sépare un peu les couleurs et ajoute des reflets.
+- Les fonds bougent doucement : ciel, feuilles, pluie, pétales.
+- Des gadgets pour la musique et les paroles, le processeur, la carte graphique et la mémoire, les notes et les tâches. Des panneaux pour les jeux, les IA, le labo, les projets GitHub et les machines virtuelles.
+- Le fond, la couleur, le dock et les gadgets se règlent dans l'Atelier.
+
+| Bureau avec l'Atelier ouvert | Téléphone |
+|---|---|
+| <img src="docs/bureau-atelier.webp" width="640" alt="Affichage bureau : le panneau de réglages avec les vignettes des fonds et les options d'animation, sur un fond de nuit avec une lune"> | <img src="docs/telephone.webp" width="200" alt="Affichage téléphone : horloge, champ de recherche et gadgets empilés sur un fond à l'arbre rouge"> |
+
+### Le moteur des fonds
+
+- Un fond par écran.
+- 10, 15 ou 30 images par seconde.
+- Il se met en pause en plein écran, quand le bureau est caché, quand la session est verrouillée, et après 2 minutes sans souris ni clavier.
+
+### Essais sur un vrai Windows
+
+Chaque changement tourne sur des Windows jetables prêtés par GitHub. Les chiffres sont sur la page de chaque [essai](https://github.com/Triplex78654/cyberos/actions/workflows/premier-lancement.yml). Premiers résultats, 1er janvier 2027, sans carte graphique :
+
+- **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
+- **DeskGlaze avec le gadget musique :** 26 Mo de mémoire et 0,16 % d'un cœur au repos (Windows 11 sur ARM).
+- **Nettoyage, niveau 1 :** l'essai à blanc ne change rien. Le vrai passage a pris 44 secondes. Defender, le pare-feu, le contrôle de compte et les mises à jour n'ont pas bougé. Cette image était déjà légère : 4 applis seulement ont été enlevées.
+
+<!-- ESSAIS-WINDOWS -->
+
+## Essayer la maquette
+
+Il faut un navigateur avec WebGL2 et Python 3.
+
+1. Télécharge le dépôt (**Code > Download ZIP**) et décompresse-le, ou clone-le.
+2. Dans le dossier du dépôt, lance un petit serveur local :
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1 --directory bureau
+```
+
+3. Ouvre <http://127.0.0.1:8000> dans ton navigateur.
+
+Tu peux aussi ouvrir `bureau/index.html` par un double-clic. Le fond reste alors immobile et le verre est plus simple, car le navigateur empêche une page locale de lire ses propres images.
+
+La page charge sa police depuis Google Fonts. Sans connexion, elle prend une police du système.
+
+Pour essayer les autres parties, lis d'abord [CONTRIBUTING.md](CONTRIBUTING.md#en-français).
+
+## Mesures
+
+Fond animé seul, dans un navigateur.
+
+Conditions : Radeon RX 6750 XT, 2560 × 1440, 15 images par seconde, mesure au minuteur de la carte graphique, carte au repos.
+
+| Trois fonds différents | Part de la carte graphique |
+|---|---|
+| Avant optimisation | 1,24 %, 1,56 %, 2,18 % |
+| Après optimisation | 0,64 %, 0,75 %, 0,81 % |
+
+Le coût du verre et des gadgets n'a **pas été mesuré**. Le moteur Windows n'a pas encore de mesure avec une carte graphique.
+
+## Ce que le projet ne fait pas
+
+- Il ne fournit aucun fichier de Windows ni ISO modifiée.
+- Il n'injecte rien dans les jeux, et ne modifie ni pilote ni fichier de jeu.
+- Il ne désactive pas la sécurité. Le profil de nettoyage garde Defender, le pare-feu, SmartScreen, le contrôle de compte, les mises à jour de Windows, le TPM, le démarrage sécurisé et l'isolation du noyau.
+
+## Comment aider
+
+- **Essaie sur ton PC.** NVIDIA, Intel ou AMD, un écran ou plusieurs : chaque retour sert. Utilise le [formulaire d'essai](https://github.com/Triplex78654/cyberos/issues/new/choose).
+- **Prends une tâche** marquée [help wanted](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Certaines portent [good first issue](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+- **Envoie une idée ou un bug.**
+
+Tu peux écrire en français ou en anglais. Les règles et les détails sont dans [CONTRIBUTING.md](CONTRIBUTING.md#en-français).
+
+## Feuille de route
+
+1. Faire tourner le moteur sur de vrais PC, avec des cartes graphiques différentes et plusieurs écrans.
+2. Ajouter les gadgets système et notes pour DeskGlaze.
+3. Mesurer chaque étape du nettoyage dans une machine virtuelle avec un Windows 11 complet, et ne garder que ce qui sert.
+4. Mesurer le coût du verre et des gadgets.
+5. Traduire l'interface en anglais.
+
+## Crédits et licence
+
+Le code est sous [licence MIT](LICENSE).
+
+**Les fonds d'écran ne sont pas sous MIT.** Chacun garde sa licence : voir [CREDITS.md](CREDITS.md).
+
+CYBEROS n'est pas lié à Microsoft. Windows et les autres noms appartiennent à leurs propriétaires.

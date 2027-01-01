@@ -42,7 +42,7 @@ jobs:
         run: ./essais/moteur.ps1 -Moteur fabrique -Sortie resultats
       - if: always()
         shell: pwsh
-        run: ./essais/resumer.ps1 -Titre 'Moteur, ${{ matrix.windows }}'
+        run: ./essais/resumer.ps1 -Titre 'Moteur sur ${{ matrix.windows }}'
       - if: always()
         uses: actions/upload-artifact@v7
         with:

@@ -1,0 +1,48 @@
+name: Test on my PC / Essai sur mon PC
+description: Tell us how a part of CYBEROS ran on your PC. / Dis comment une partie de CYBEROS a tourné chez toi.
+title: "[Test] "
+labels: ["test report"]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part / Partie
+      options:
+        - Mockup / Maquette
+        - Wallpaper engine / Moteur des fonds
+        - Music widget / Gadget musique
+        - Cleanup profile / Profil de nettoyage
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows edition and version (or browser) / Édition et version de Windows (ou navigateur)
+      placeholder: Windows 11 Pro 25H2
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and driver / Carte graphique et pilote
+    validations:
+      required: true
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screens / Écrans
+      description: Number, resolution, scaling, main screen. / Nombre, définition, mise à l'échelle, écran principal.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened / Ce qui s'est passé
+      description: What you did, what you expected, what you saw. / Ce que tu as fait, attendu, vu.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: journal.txt, mesures.txt, screenshots / captures
+      description: Paste or attach them. Remove anything personal first. / Colle-les ou joins-les. Enlève d'abord ce qui est personnel.

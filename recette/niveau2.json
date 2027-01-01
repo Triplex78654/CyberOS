@@ -1,0 +1,37 @@
+{
+ "version": "1.0",
+ "source": "Liste de Microsoft pour Windows client : https://learn.microsoft.com/windows/iot/iot-enterprise/optimize/services",
+ "services": [
+  { "nom": "DiagTrack", "avis": "Microsoft : peut être désactivé", "role": "Envoie les données de diagnostic à Microsoft", "perte": "Les succès de quelques anciens jeux Xbox Live peuvent ne plus se débloquer" },
+  { "nom": "whesvc", "avis": "Hors de la liste de Microsoft (service plus récent)", "role": "Surveille la charge, la chaleur et la batterie pour garder des traces de diagnostic", "perte": "Rien de visible sur un PC fixe" },
+  { "nom": "MapsBroker", "avis": "Microsoft : peut être désactivé", "role": "Cartes téléchargées pour l'appli Cartes", "perte": "Cartes hors connexion" },
+  { "nom": "PcaSvc", "avis": "Microsoft : peut être désactivé", "role": "Assistant de compatibilité des vieux programmes", "perte": "Windows ne propose plus tout seul un mode de compatibilité" },
+  { "nom": "TrkWks", "avis": "Microsoft : peut être désactivé", "role": "Suit les raccourcis vers des fichiers déplacés", "perte": "Un raccourci vers un fichier déplacé peut ne plus le retrouver" },
+  { "nom": "OneSyncSvc", "parUtilisateur": true, "avis": "Microsoft : peut être désactivé", "role": "Synchronise courrier, contacts et calendrier des anciennes applis de Windows", "perte": "Cette synchronisation-là seulement" },
+  { "nom": "Spooler", "option": "SansImprimante", "avis": "Microsoft : peut être désactivé", "role": "Impression", "perte": "Plus aucune impression, PDF compris" },
+  { "nom": "WSearch", "option": "SansRecherche", "avis": "À mesurer", "role": "Index des fichiers pour la recherche", "perte": "Recherche de fichiers plus lente dans le menu Démarrer" }
+ ],
+ "gardes": "SysMain, WerSvc, DPS, DoSvc, DusmSvc et WpnUserService restent actifs : Microsoft déconseille de les couper. CDPSvc aussi : l'éclairage nocturne et des réglages rapides en dépendent.",
+ "taches": [
+  { "chemin": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "nom": "DmClient", "role": "Demandes d'avis" },
+  { "chemin": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "nom": "DmClientOnScenarioDownload", "role": "Demandes d'avis" },
+  { "chemin": "\\Microsoft\\Windows\\Maps\\", "nom": "MapsUpdateTask", "role": "Mise à jour des cartes" },
+  { "chemin": "\\Microsoft\\Windows\\Maps\\", "nom": "MapsToastTask", "role": "Annonces des cartes" },
+  { "chemin": "\\Microsoft\\Windows\\Application Experience\\", "nom": "MareBackup", "role": "Inventaire des applis" },
+  { "chemin": "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\", "nom": "UsageDataReporting", "role": "Statistiques d'utilisation" },
+  { "chemin": "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\", "nom": "UsageDataFlushing", "role": "Statistiques d'utilisation" }
+ ],
+ "registre": [
+  { "cle": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "AllowCloudSearch", "valeur": 0, "role": "La recherche de Windows n'interroge plus le nuage" }
+ ],
+ "composants": [
+  { "prefixe": "App.StepsRecorder", "role": "Enregistreur d'actions" },
+  { "prefixe": "Browser.InternetExplorer", "role": "Restes d'Internet Explorer" },
+  { "prefixe": "MathRecognizer", "role": "Reconnaissance des équations écrites à la main" },
+  { "prefixe": "Media.WindowsMediaPlayer", "role": "Ancien lecteur Windows Media" },
+  { "prefixe": "Microsoft.Windows.WordPad", "role": "WordPad" },
+  { "prefixe": "OneCoreUAP.OneSync", "role": "Synchronisation des anciennes applis" },
+  { "prefixe": "Print.Fax.Scan", "role": "Télécopie et numérisation" }
+ ],
+ "langues": "Écriture manuscrite, voix, dictée et lecture d'image sont retirées pour les langues que tu n'utilises pas. La langue d'affichage et la correction restent."
+}

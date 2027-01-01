@@ -1,0 +1,31 @@
+name: Idea or bug / Idée ou bug
+description: Report a problem or suggest something. / Signale un problème ou propose quelque chose.
+body:
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      options:
+        - Bug
+        - Idea / Idée
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part / Partie
+      options:
+        - Mockup / Maquette
+        - Wallpaper engine / Moteur des fonds
+        - Music widget / Gadget musique
+        - Cleanup profile / Profil de nettoyage
+        - Other / Autre
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details / Détails
+      description: For a bug, give the steps to see it again. / Pour un bug, donne les étapes pour le revoir.
+    validations:
+      required: true

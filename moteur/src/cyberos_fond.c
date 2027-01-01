@@ -5,7 +5,7 @@
    cyberos_fond.exe                       démarre avec reglages.txt
    cyberos_fond.exe --fenetre             essai dans une simple fenêtre
    cyberos_fond.exe --essai 20            tourne 20 secondes, écrit mesures.txt, puis se ferme
-   cyberos_fond.exe --scene quai,plage    un fond par écran (écran principal d'abord)
+   cyberos_fond.exe --scene bus,plage     un fond par écran (écran principal d'abord)
    cyberos_fond.exe --ips 10              10, 15 ou 30 images par seconde
    cyberos_fond.exe --arret               ferme celui qui tourne */
 #ifndef UNICODE
@@ -269,7 +269,7 @@ static int placer(void) {
         for (i = 1; i < nb_ecrans; i++) if (ecrans[i].principal) { Ecran t = ecrans[0]; ecrans[0] = ecrans[i]; ecrans[i] = t; }
     }
     for (i = 0; i < nb_ecrans; i++) {
-        Ecran *e = &ecrans[i]; wcscpy(e->cle, choix[i][0] ? choix[i] : choix[0][0] ? choix[0] : L"quai");
+        Ecran *e = &ecrans[i]; wcscpy(e->cle, choix[i][0] ? choix[i] : choix[0][0] ? choix[0] : L"cerisiers");
         e->fen = CreateWindowExW(WS_EX_NOPARENTNOTIFY, NOM, L"", WS_CHILD | WS_VISIBLE | WS_DISABLED, e->r.left - x, e->r.top - y, e->r.right - e->r.left, e->r.bottom - e->r.top, fen_hote, NULL, in, NULL);
         if (!e->fen) { journal(L"Écran %d : fenêtre refusée (%lu)", i + 1, GetLastError()); return 0; }
         if (!preparer_ecran(e)) return 0;

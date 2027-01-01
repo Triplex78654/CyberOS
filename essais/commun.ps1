@@ -12,6 +12,8 @@ public static class Ecran {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string n, int m, ref DEVMODE d);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettings(ref DEVMODE d, int f);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  public static void Bouger() { mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); }
   delegate bool Rappel(IntPtr f, IntPtr p);
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, Rappel r, IntPtr l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr f, StringBuilder s, int n);
@@ -27,12 +29,16 @@ public static class Ecran {
 }
 '@
 [void][Ecran]::SetProcessDPIAware()
+$JPEG = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+$QUALITE = New-Object System.Drawing.Imaging.EncoderParameters 1; $QUALITE.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 90L
 
 function Dire($texte) { Write-Host $texte; Add-Content -Path "$Sortie/journal_essai.txt" -Value $texte -Encoding utf8 }
 function Photo($nom) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i)
-  try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$Sortie/$nom.png") ; Dire "capture $nom ($($b.Width) x $($b.Height))" } catch { Dire "capture $nom impossible : $_" } finally { $g.Dispose(); $i.Dispose() }
+  try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$Sortie/$nom.jpg", $JPEG, $QUALITE); Dire "capture $nom ($($b.Width) x $($b.Height))" } catch { Dire "capture $nom impossible : $_" } finally { $g.Dispose(); $i.Dispose() }
 }
+# Simule une personne devant le PC : sans souris ni clavier, le fond se met en pause au bout de 2 minutes, et c'est voulu
+function Presence { [Ecran]::Bouger(); Start-ThreadJob { while ($true) { [Ecran]::Bouger(); Start-Sleep 10 } } }
 function Degager { try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" } }
 # Temps de processeur dépensé par des programmes pendant quelques secondes, en % d'un cœur, et mémoire privée
 function Cout([string[]]$noms, [int]$secondes) {

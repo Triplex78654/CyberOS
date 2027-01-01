@@ -1,12 +1,22 @@
-CYBEROS, recette de nettoyage de Windows 11
-Préparée le 1er janvier 2027. Rien n'a encore été appliqué sur un vrai Windows.
+CYBEROS, nettoyage de Windows 11
 
+NIVEAU 1 : publicités, applis et collecte
 CYBEROS_profil_nettoyage.json   le profil : 25 réglages, 58 applis
-controle_registre.json          chaque valeur de registre écrite, réglage par réglage
-essai_profil.ps1                l'essai qui fait lire le profil par le code de Win11Debloat
+controle_registre.json          ce que chaque réglage écrit dans le registre
+essai_profil.ps1                fait lire le profil par le code de Win11Debloat, sans rien changer
 
 Le profil s'utilise avec Win11Debloat (libre) : https://github.com/Raphire/Win11Debloat
 Premier passage toujours à blanc, sans rien modifier :
   .\Win11Debloat.ps1 -Config .\CYBEROS_profil_nettoyage.json -WhatIf
 
-Ensuite : Windows jetable, puis image complète du disque, puis ton PC.
+La version 2026.12.28-r2 de Win11Debloat ne connaît pas encore deux réglages du profil (DisableOfficeCopilot et
+DisableCloudSearch) : elle les saute. Le niveau 2 s'occupe du second.
+
+NIVEAU 2 : services, tâches, vieux composants et langues inutiles
+niveau2.json                    la liste, avec le rôle de chaque élément et ce que tu perds
+niveau2.ps1                     montre (sans option), applique (-Appliquer) ou annule (-Annuler)
+
+La liste des services suit celle de Microsoft pour Windows client. Ceux que Microsoft déconseille de couper restent.
+Defender, pare-feu, mises à jour, Store, services Xbox et anti-triche ne sont jamais touchés.
+
+ORDRE À SUIVRE : Windows jetable, puis image complète du disque, puis ton PC.

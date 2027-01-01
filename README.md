@@ -1,7 +1,113 @@
 # CYBEROS
 
-A lighter, safer and better looking Windows 11 for gaming. Work in progress: the full presentation is on its way.
+**English** · [Français](README.fr.md)
 
-Un Windows 11 plus léger, plus sûr et plus beau pour jouer. Projet en cours : la présentation complète arrive.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Background artwork in `moteur/scenes/bus` and `moteur/scenes/cerisiers`: Uncle Mugen (mugenjohncel), free to use, [terms](https://lemmasoft.renai.us/forums/viewtopic.php?t=17302).
+A personal project to make a Windows 11 PC look good, stay light, stay safe and be ready for games.
+
+**This is work in progress. It is not ready for daily use.** Anyone who wants to help is welcome.
+
+![The mockup in a browser: a widget is dragged over an animated wallpaper and the glass bends the picture, then petals and rain fall on two other wallpapers](docs/apercu.webp)
+
+This preview shows the mockup in a browser, not a Windows desktop. The interface is in French.
+
+## The four parts
+
+State on 1 January 2027.
+
+| Part | What it is | Works | Not done or not tried |
+|---|---|---|---|
+| [Interface mockup](bureau/) | One HTML page: liquid glass in WebGL2, 11 slowly animated wallpapers, widgets, a settings panel called "Atelier" | 56 automated checks passed in Chromium. Display checked in WebKitGTK | Not tried on a real iPhone. Music, system readings and virtual machines are simulated |
+| [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 400 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card | Not tried on a PC with a graphics card, in 4K or with several screens |
+| [Music widget](gadgets/cyberos-musique/) | An extension for [DeskGlaze](https://github.com/perfree/deskglaze): what Windows is playing, progress bar, controls, lyrics | Starts inside DeskGlaze 0.3.1 on Windows 11 25H2 | Not tried with Spotify or a browser playing |
+| [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks, old components and unused languages | Level 1 applied on a throwaway Windows 11 25H2. Security settings were the same before and after | Level 2 is being tested. Nothing has been applied to a PC in daily use |
+
+### The mockup
+
+- The glass bends the picture at the edges, splits the colours a little and adds highlights.
+- Wallpapers move gently: sky, leaves, rain, petals.
+- Widgets for music and lyrics, processor, graphics card and memory, notes and tasks. Panels for games, AI tools, experiments, GitHub projects and virtual machines.
+- You change wallpaper, colour, dock and widgets in the Atelier.
+
+| Desktop with the Atelier open | Phone |
+|---|---|
+| <img src="docs/bureau-atelier.webp" width="640" alt="Desktop layout: the settings panel with wallpaper thumbnails and animation options, over a moonlit wallpaper"> | <img src="docs/telephone.webp" width="200" alt="Phone layout: clock, search field and stacked widgets over a red tree wallpaper"> |
+
+### The wallpaper engine
+
+- One wallpaper per screen.
+- 10, 15 or 30 frames per second.
+- Pauses on full screen, when the desktop is hidden, when the session is locked, and after 2 minutes without mouse or keyboard input.
+
+### Tests on a real Windows
+
+Every change runs on throwaway Windows machines lent by GitHub. The figures are on the page of each [run](https://github.com/Triplex78654/cyberos/actions/workflows/premier-lancement.yml). First results, 1 January 2027, without a graphics card:
+
+- **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. Its graphics cost cannot be judged there, because the processor draws everything.
+- **DeskGlaze with the music widget:** 26 MB of memory and 0.16 % of one core at rest (Windows 11 on ARM).
+- **Cleanup, level 1:** the dry run changes nothing. The real run took 44 seconds. Defender, the firewall, User Account Control and updates did not change. That image was already lean, so only 4 apps were removed.
+
+<!-- ESSAIS-WINDOWS -->
+
+## Try the mockup
+
+You need a browser with WebGL2 and Python 3.
+
+1. Download the repository (**Code > Download ZIP**) and unpack it, or clone it.
+2. In the repository folder, start a small local server:
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1 --directory bureau
+```
+
+3. Open <http://127.0.0.1:8000> in your browser.
+
+You can also open `bureau/index.html` by double-clicking it. The wallpaper then stays still and the glass is simpler, because browsers do not let a local page read its own pictures.
+
+The page loads its font from Google Fonts. Without a connection it uses a system font.
+
+To try the other parts, read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+## Measurements
+
+Animated wallpaper only, in a browser.
+
+Conditions: Radeon RX 6750 XT, 2560 × 1440, 15 frames per second, measured with the graphics card timer, card otherwise idle.
+
+| Three different wallpapers | Share of the graphics card |
+|---|---|
+| Before optimisation | 1.24 %, 1.56 %, 2.18 % |
+| After optimisation | 0.64 %, 0.75 %, 0.81 % |
+
+The cost of the glass and of the widgets has **not been measured**. The Windows engine has no measurement with a graphics card yet.
+
+## What it does not do
+
+- It does not provide any Windows file or modified ISO.
+- It does not inject anything into games, and does not change any driver or game file.
+- It does not turn off security. The cleanup profile keeps Defender, the firewall, SmartScreen, User Account Control, Windows updates, TPM, Secure Boot and core isolation.
+
+## How to help
+
+- **Test on your PC.** NVIDIA, Intel or AMD, one screen or several: every report is useful. Use the [test form](https://github.com/Triplex78654/cyberos/issues/new/choose).
+- **Pick a task** labelled [help wanted](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Some are marked [good first issue](https://github.com/Triplex78654/cyberos/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+- **Send an idea or a bug.**
+
+You can write in English or French. Rules and details are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Roadmap
+
+1. Run the engine on real PCs with different graphics cards and several screens.
+2. Add system and notes widgets for DeskGlaze.
+3. Measure each cleanup step in a virtual machine with a full Windows 11, and keep only what helps.
+4. Measure the cost of the glass and the widgets.
+5. Translate the interface into English.
+
+## Credits and licence
+
+The code is under the [MIT licence](LICENSE).
+
+**The wallpapers are not under MIT.** Each keeps its own licence: see [CREDITS.md](CREDITS.md).
+
+CYBEROS is not affiliated with Microsoft. Windows and other names belong to their owners.
