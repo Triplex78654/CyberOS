@@ -3,7 +3,7 @@
    Il dessine avec Direct3D 11, un écran à la fois, et s'arrête dès que personne ne regarde.
 
    cyberos_fond.exe                       démarre avec reglages.txt
-   cyberos_fond.exe --fenetre             essai dans une simple fenêtre
+   cyberos_fond.exe --fenetre             essai dans une simple fenêtre (--agrandie : elle remplit l'écran, pour mesurer en 4K)
    cyberos_fond.exe --essai 20            tourne 20 secondes, écrit mesures.txt, puis se ferme
    cyberos_fond.exe --scene bus,plage     un fond par écran (écran principal d'abord)
    cyberos_fond.exe --ips 10              10, 15 ou 30 images par seconde (fonds dessinés)
@@ -104,6 +104,7 @@ static int nb_scenes, nb_ecrans, ips = 15, ips_video = 30, films_connus, sommeil
 static wchar_t choix[MAX_ECRANS][32];
 static HWND fen_base, fen_hote, fen_essai;
 static UINT msg_barre;
+static int agrandie;
 static ID3D11Device *app;
 static ID3D11DeviceContext *ctx;
 static ID3D11VertexShader *vs_plein;
@@ -639,7 +640,7 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
     { typedef BOOL (WINAPI *F)(HANDLE); F f = (F)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"); if (f) f((HANDLE)DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
     lire_reglages();
     for (i = 1; i < n; i++) {
-        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--eco")) eco = 1;
+        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--agrandie")) agrandie = 1; else if (!wcscmp(a[i], L"--eco")) eco = 1;
         /* jamais « ++i » dans max() ou min() : ce sont des macros, qui l'évalueraient deux fois */
         else if (!wcscmp(a[i], L"--essai") && i + 1 < n) { int v = _wtoi(a[++i]); essai = v < 2 ? 2 : v; }
         else if (!wcscmp(a[i], L"--ips") && i + 1 < n) { int v = _wtoi(a[++i]); if (v >= 5 && v <= 60) ips = v; }
@@ -654,7 +655,7 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
     if (!wic || !nb_scenes) { journal(L"Aucun fond trouvé dans les dossiers scenes et mes-fonds"); return 2; }
     memset(&c, 0, sizeof c); c.lpfnWndProc = fenetre; c.hInstance = in; c.lpszClassName = NOM; c.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); RegisterClassW(&c); c.lpszClassName = L"CYBEROS Fond base"; RegisterClassW(&c);
     msg_barre = RegisterWindowMessageW(L"TaskbarCreated"); fen_base = CreateWindowExW(WS_EX_TOOLWINDOW, L"CYBEROS Fond base", NOM, WS_POPUP, 0, 0, 0, 0, NULL, NULL, in, NULL);
-    if (mode_fenetre) fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40, 1296, 759, NULL, NULL, in, NULL);
+    if (mode_fenetre) { fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40, 1296, 759, NULL, NULL, in, NULL); if (agrandie) ShowWindow(fen_essai, SW_SHOWMAXIMIZED); }
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (!ouvrir_carte() || !placer()) { journal(L"Impossible de démarrer, je me ferme"); retirer(); fermer_carte(); return 3; }
     if (!mode_fenetre && !essai) {

@@ -64,6 +64,22 @@ jobs:
           $n = @(Get-Content verification.json -Raw -Encoding utf8 | ConvertFrom-Json).Count; "$n points lus"
           "::notice title=Vérificateur sur ${{ matrix.windows }}::" + $t.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
           if ($n -lt 10) { exit 1 }
+  mesurer:
+    name: Script de mesure
+    needs: fabriquer
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: moteur
+          path: fabrique
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force fabrique/mes-fonds | Out-Null; Copy-Item essais/fonds/*.jpg fabrique/mes-fonds
+          $t = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File fabrique/mesurer.ps1 -Secondes 8 2>&1 | Out-String).Trim(); $t; Get-Content fabrique/mesures/mesures.json -Encoding utf8
+          $n = @((Get-Content fabrique/mesures/mesures.json -Raw -Encoding utf8 | ConvertFrom-Json).fonds).Count; "$n fonds mesurés"; if ($n -ne 5) { exit 1 }
   bureau:
     name: Bureau complet sur Windows 11
     needs: fabriquer
