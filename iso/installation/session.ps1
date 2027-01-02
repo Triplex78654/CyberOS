@@ -17,7 +17,9 @@ foreach ($t in $RECETTE.taches | Where-Object niveau -le $rang) { $la = $toutes 
 Dire "tâches coupées : $n"
 
 # 3. Alimentation : PC fixe seulement (pas de batterie)
-if (-not (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { & powercfg.exe /hibernate off; & powercfg.exe /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c; Dire "alimentation : $((& powercfg.exe /getactivescheme) -replace '^.*\((.*)\).*$', '$1'), veille prolongée coupée" }
+# Le mode « Performances élevées » ne sert que pendant les parties : le mode jeu le met au début et remet l'autre à la fin. Dans ce mode, les ports USB ne s'endorment pas (souris, clavier, manette)
+if (-not (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { & powercfg.exe /hibernate off; $haut = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'; & powercfg.exe /setacvalueindex $haut 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
+  if (-not (Test-Path (Join-Path (Split-Path $PSScriptRoot) 'jeu\cyberos_jeu.exe'))) { & powercfg.exe /setactive $haut }; Dire "alimentation : $((& powercfg.exe /getactivescheme) -replace '^.*\((.*)\).*$', '$1'), veille prolongée coupée" }
 # 4. Defender : la protection reste entière, mais ses analyses planifiées attendent que le PC soit libre et laissent le processeur aux jeux
 try { Set-MpPreference -ScanOnlyIfIdleEnabled $true -EnableLowCpuPriority $true -ScanAvgCPULoadFactor 20 -ErrorAction Stop; $m = Get-MpPreference; Dire "Defender : analyses seulement si le PC est libre ($($m.ScanOnlyIfIdleEnabled)), priorité basse ($($m.EnableLowCpuPriority)), $($m.ScanAvgCPULoadFactor) % du processeur au plus" } catch { Dire "Defender, réglage des analyses raté : $($_.Exception.Message)" }
 Dire 'première session finie'

@@ -1,9 +1,10 @@
 #!/bin/bash
 # Installe l'ISO dans une machine virtuelle jetable (QEMU) et suit l'essai par le port série.  installer.sh <iso> <nom> [deuxième iso]
+# svm et vmx coupés : sinon Windows essaie de lancer son propre hyperviseur dans la machine virtuelle, et le premier démarrage tourne parfois en boucle
 set -u; iso=$1; nom=$2; d=$PWD/vm_$nom; mkdir -p "$d/tpm"; serie=$d/serie.txt; : > "$serie"
 qemu-img create -q -f qcow2 "$d/disque.qcow2" 140G; cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$d/vars.fd"
 swtpm socket --tpmstate dir="$d/tpm" --ctrl type=unixio,path="$d/tpm/sock" --tpm2 --daemon
-qemu-system-x86_64 -name "$nom" -machine q35,smm=on,accel=kvm -cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_vpindex,hv_runtime,hv_synic,hv_time,hv_stimer,hv_reset,hv_frequencies -smp 4,sockets=1,cores=4 -m 8192 \
+qemu-system-x86_64 -name "$nom" -machine q35,smm=on,accel=kvm -cpu host,svm=off,vmx=off,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_vpindex,hv_runtime,hv_synic,hv_time,hv_stimer,hv_reset,hv_frequencies -smp 4,sockets=1,cores=4 -m 8192 \
   -global driver=cfi.pflash01,property=secure,value=on -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.ms.fd -drive if=pflash,format=raw,unit=1,file="$d/vars.fd" \
   -chardev socket,id=tpm,path="$d/tpm/sock" -tpmdev emulator,id=tpm0,chardev=tpm -device tpm-tis,tpmdev=tpm0 \
   -drive id=c,if=none,format=qcow2,file="$d/disque.qcow2",cache=unsafe,discard=unmap -device nvme,drive=c,serial=CYBEROS,bootindex=1 \

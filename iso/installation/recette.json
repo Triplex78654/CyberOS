@@ -1,5 +1,5 @@
 {
- "version": "1.0",
+ "version": "1.1",
  "niveaux": {"1": "publicités, applis et collecte", "2": "services, tâches et réglages de jeu", "3": "maximum : se paie par une fonction en moins"},
  "interdits": "WinDefend|WdNisSvc|Sense|mpssvc|BFE|SecurityHealthService|wscsvc|wuauserv|UsoSvc|WaaSMedicSvc|BITS|CryptSvc|AppXSvc|ClipSVC|InstallService|Xbl|Xbox|GamingServices|EasyAntiCheat|BEService|vgc|EAAntiCheat|faceit",
  "installationsSurprises": ["OutlookUpdate", "DevHomeUpdate"],
@@ -84,10 +84,14 @@
   {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent", "nom": "DisableCloudOptimizedContent", "type": "DWord", "valeur": 1, "niveau": 1, "pourquoi": "icônes publicitaires dans la barre"},
   {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh", "nom": "AllowNewsAndInterests", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "widgets"},
   {"cle": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Communications", "nom": "ConfigureChatAutoInstall", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "Teams installé tout seul"},
+  {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "EnableDynamicContentInWSB", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "images et actualités dans la recherche"},
   {"cle": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers", "nom": "HwSchMode", "type": "DWord", "valeur": 2, "niveau": 2, "pourquoi": "la carte graphique organise elle-même son travail, si le pilote le permet"},
+  {"cle": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location", "nom": "Value", "type": "String", "valeur": "Deny", "niveau": 2, "pourquoi": "localisation coupée (Réglages > Confidentialité pour la remettre)"},
   {"cle": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", "nom": "HiberbootEnabled", "type": "DWord", "valeur": 0, "niveau": 2, "pourquoi": "vrai démarrage à chaque fois"},
+  {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Task Scheduler\\Maintenance", "nom": "WakeUp", "type": "DWord", "valeur": 0, "niveau": 2, "pourquoi": "le PC en veille ne se réveille plus la nuit pour l’entretien"},
+  {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "nom": "EnableCdp", "type": "DWord", "valeur": 0, "niveau": 3, "pourquoi": "liens avec le téléphone et les autres appareils, partage de proximité"},
   {"cle": "HKLM\\SYSTEM\\CurrentControlSet\\Control", "nom": "SvcHostSplitThresholdInKB", "type": "DWord", "valeur": 134217728, "niveau": 3, "pourquoi": "services regroupés : beaucoup moins de programmes ouverts"},
-  {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "DisableSearch", "type": "DWord", "valeur": 1, "niveau": 3, "pourquoi": "panneau de recherche de Windows, remplacé par celui de CyberOS"}
+  {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "DisableSearch", "type": "DWord", "valeur": 1, "niveau": 3, "pourquoi": "panneau de recherche de Windows en moins (la liste des applis du menu Démarrer reste)"}
  ],
  "session": [
   {"cle": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "nom": "Enabled", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "collecte"},
@@ -150,6 +154,8 @@
   {"cle": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "nom": "SubscribedContentEnabled", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "publicités et suggestions"},
   {"cle": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "nom": "SubscribedContent-338387Enabled", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "publicités et suggestions"},
   {"cle": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "nom": "RotatingLockScreenEnabled", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "publicités et suggestions"},
+  {"cle": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings", "nom": "IsDynamicSearchBoxEnabled", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "images et actualités dans la recherche"},
+  {"cle": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CrossDeviceResume\\Configuration", "nom": "IsResumeAllowed", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "reprise des applis du téléphone"},
   {"cle": "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences", "nom": "DirectXUserGlobalSettings", "type": "String", "valeur": "VRROptimizeEnable=1;SwapEffectUpgradeEnable=1;", "niveau": 2, "pourquoi": "moins de latence pour les jeux fenêtrés"},
   {"cle": "HKCU\\Software\\Microsoft\\GameBar", "nom": "AutoGameModeEnabled", "type": "DWord", "valeur": 1, "niveau": 2, "pourquoi": "Mode Jeu"},
   {"cle": "HKCU\\Control Panel\\Mouse", "nom": "MouseSpeed", "type": "String", "valeur": "0", "niveau": 2, "pourquoi": "souris sans accélération"},
@@ -172,7 +178,8 @@
   {"nom": "Spooler", "demarrage": 4, "niveau": 3, "parUtilisateur": false, "pourquoi": "Impression", "perte": "Plus aucune impression, PDF compris"},
   {"nom": "WSearch", "demarrage": 4, "niveau": 3, "parUtilisateur": false, "pourquoi": "Index des fichiers pour la recherche", "perte": "Recherche de fichiers plus lente dans le menu Démarrer"},
   {"nom": "WerSvc", "demarrage": 3, "niveau": 1, "parUtilisateur": false, "pourquoi": "Rapports d’erreurs : seulement à la demande, et rien n’est envoyé", "perte": "Rien"},
-  {"nom": "WSAIFabricSvc", "demarrage": 3, "niveau": 1, "parUtilisateur": false, "pourquoi": "IA de Windows : seulement si une appli la demande", "perte": "Rien"}
+  {"nom": "WSAIFabricSvc", "demarrage": 3, "niveau": 1, "parUtilisateur": false, "pourquoi": "IA de Windows : seulement si une appli la demande", "perte": "Rien"},
+  {"nom": "InventorySvc", "demarrage": 3, "niveau": 2, "parUtilisateur": false, "pourquoi": "Inventaire des applis et du matériel : seulement si Windows le demande", "perte": "Rien"}
  ],
  "taches": [
   {"chemin": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "nom": "DmClient", "niveau": 2, "pourquoi": "Demandes d'avis"},
@@ -186,6 +193,22 @@
   {"chemin": "\\Microsoft\\Windows\\Application Experience\\", "nom": "Microsoft Compatibility Appraiser Exp", "niveau": 1, "pourquoi": "inventaire envoyé à Microsoft"},
   {"chemin": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\", "nom": "Consolidator", "niveau": 1, "pourquoi": "statistiques d’utilisation"},
   {"chemin": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\", "nom": "UsbCeip", "niveau": 1, "pourquoi": "statistiques d’utilisation"},
-  {"chemin": "\\Microsoft\\Windows\\DiskDiagnostic\\", "nom": "Microsoft-Windows-DiskDiagnosticDataCollector", "niveau": 1, "pourquoi": "statistiques des disques"}
+  {"chemin": "\\Microsoft\\Windows\\DiskDiagnostic\\", "nom": "Microsoft-Windows-DiskDiagnosticDataCollector", "niveau": 1, "pourquoi": "statistiques des disques"},
+  {"chemin": "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\", "nom": "BootstrapUsageDataReporting", "niveau": 2, "pourquoi": "statistiques d’utilisation"},
+  {"chemin": "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\", "nom": "GovernedFeatureUsageProcessing", "niveau": 2, "pourquoi": "statistiques d’utilisation"},
+  {"chemin": "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\", "nom": "UsageDataReceiver", "niveau": 2, "pourquoi": "statistiques d’utilisation"},
+  {"chemin": "\\Microsoft\\Windows\\Sustainability\\", "nom": "SustainabilityTelemetry", "niveau": 2, "pourquoi": "statistiques d’énergie"},
+  {"chemin": "\\Microsoft\\Windows\\Sustainability\\", "nom": "PowerGridForecastTask", "niveau": 2, "pourquoi": "prévisions du réseau électrique téléchargées"},
+  {"chemin": "\\Microsoft\\Windows\\UsageAndQualityInsights\\", "nom": "UsageAndQualityInsights-MaintenanceTask", "niveau": 2, "pourquoi": "statistiques d’utilisation"},
+  {"chemin": "\\Microsoft\\Windows\\PerformanceTrace\\", "nom": "ShowFeedbackToast", "niveau": 2, "pourquoi": "demandes d’avis"},
+  {"chemin": "\\Microsoft\\Windows\\PerformanceTrace\\", "nom": "WhesvcToast", "niveau": 2, "pourquoi": "demandes d’avis"},
+  {"chemin": "\\Microsoft\\Windows\\PI\\", "nom": "Sqm-Tasks", "niveau": 2, "pourquoi": "statistiques sur la puce TPM et le démarrage"},
+  {"chemin": "\\Microsoft\\Windows\\Autochk\\", "nom": "Proxy", "niveau": 2, "pourquoi": "statistiques sur les contrôles du disque"},
+  {"chemin": "\\Microsoft\\Windows\\DiskFootprint\\", "nom": "Diagnostics", "niveau": 2, "pourquoi": "statistiques sur la place du disque"},
+  {"chemin": "\\Microsoft\\Windows\\Power Efficiency Diagnostics\\", "nom": "AnalyzeSystem", "niveau": 2, "pourquoi": "analyse de l’énergie, pour un rapport que personne ne lit"},
+  {"chemin": "\\Microsoft\\Windows\\Windows Error Reporting\\", "nom": "QueueReporting", "niveau": 2, "pourquoi": "envoi des rapports de plantage"},
+  {"chemin": "\\Microsoft\\Windows\\AccountHealth\\", "nom": "RecoverabilityToastTask", "niveau": 2, "pourquoi": "rappels pour compléter le compte Microsoft"},
+  {"chemin": "\\Microsoft\\Windows\\AppListBackup\\", "nom": "Backup", "niveau": 2, "pourquoi": "liste des applis envoyée dans le nuage"},
+  {"chemin": "\\Microsoft\\Windows\\AppListBackup\\", "nom": "BackupNonMaintenance", "niveau": 2, "pourquoi": "liste des applis envoyée dans le nuage"}
  ]
 }

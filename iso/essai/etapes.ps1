@@ -34,6 +34,7 @@ switch ($etape) {
     Register-ScheduledTask 'CYBEROS controle' -Action $a -Principal (New-ScheduledTaskPrincipal -UserId Joueur -LogonType Interactive -RunLevel Highest) -Force | Out-Null; Start-ScheduledTask 'CYBEROS controle'
     foreach ($i in 1..60) { if (Test-Path "$ici\controle_fini.txt") { break }; Start-Sleep 5 }
     Serie (@("=== Contrôle de $niveau") + @(Get-Content "$ici\controle.txt" -Encoding UTF8 -ErrorAction SilentlyContinue))
+    Serie ("=== Qui ouvre des pages web cachées (WebView2) : " + ((Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ForEach-Object { [regex]::Match($_.CommandLine, 'webview-exe-name=(\S+)').Groups[1].Value } | Group-Object | ForEach-Object { "$($_.Count) pour $($_.Name)" }) -join ', '))
     Serie ("=== Services en marche : " + ((Get-Service | Where-Object Status -eq Running | ForEach-Object Name) -join ', '))
     Serie ("=== Applis : " + ((Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework } | ForEach-Object Name | Sort-Object -Unique) -join ', '))
     Serie ("=== Tâches actives : " + ((Get-ScheduledTask | Where-Object State -ne Disabled | ForEach-Object { $_.TaskPath.Replace('\Microsoft\Windows\', '') + $_.TaskName } | Sort-Object) -join ', '))

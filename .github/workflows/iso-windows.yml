@@ -31,10 +31,10 @@ jobs:
       - name: Télécharger l'ISO officielle chez Microsoft
         shell: bash
         run: ./iso/essai/iso_officielle.sh /d/officielle.iso
-      - name: Fabriquer l'ISO, sans droits particuliers
+      - name: Fabriquer l'ISO par le menu, comme quelqu'un qui double-clique sur CyberOS.cmd
         shell: powershell
         run: |
-          $t = Get-Date; .\iso\fabriquer.ps1 -Iso D:\officielle.iso -Compte Alex -Sortie D:\CyberOS.iso; "durée : $([math]::Round(((Get-Date) - $t).TotalMinutes, 1)) min"
+          $t = Get-Date; '3', '1', 'Alex', '0' | powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\iso\guide.ps1 -Admin; "durée : $([math]::Round(((Get-Date) - $t).TotalMinutes, 1)) min"; if (-not (Test-Path D:\CyberOS.iso)) { throw 'pas d''ISO' }
       - name: Comparer avec l'officielle
         shell: pwsh
         run: ./iso/essai/verifier_iso.ps1 -Officielle D:\officielle.iso -Nouvelle D:\CyberOS.iso
