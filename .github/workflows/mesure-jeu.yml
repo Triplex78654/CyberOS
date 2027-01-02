@@ -1,0 +1,35 @@
+# Essaie la mesure des images par seconde avec un faux jeu en Direct3D dont on connaît le rythme.
+name: Mesure d'un jeu
+on:
+  workflow_dispatch:
+  push:
+    paths: ['mesure_jeu/**', '.github/workflows/mesure-jeu.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mesure-jeu-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - run: for i in 1 2 3; do sudo timeout 90 apt-get update -qq && break; done; sudo timeout 240 apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 >/dev/null
+      - run: mkdir fabrique; x86_64-w64-mingw32-gcc -std=c11 -O2 -s -municode -o fabrique/fauxjeu3d.exe mesure_jeu/essais/fauxjeu3d.c -ld3d11 -ldxgi -lwinmm -lgdi32; ls -la fabrique
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fauxjeu3d
+          path: fabrique/
+  essai:
+    needs: fabriquer
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: fauxjeu3d
+          path: fabrique
+      - shell: pwsh
+        run: ./mesure_jeu/essais/mesure_jeu.ps1 -Fabrique fabrique -Sortie resultats
