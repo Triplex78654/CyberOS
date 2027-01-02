@@ -3,7 +3,7 @@ param([string]$Fabrique = 'fabrique')
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $rates = 0; $Fabrique = (Resolve-Path $Fabrique).Path; $T = "$env:RUNNER_TEMP\don"; $p = "$env:LOCALAPPDATA\CyberOS\programmes"; $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 function Noter($ok, $t) { if (-not $ok) { $script:rates++ }; Write-Host "$(if ($ok) { '  ok   ' } else { '  RATÉ ' })$t" }
 function Lance { @(Get-Process cyberos_jeu -ErrorAction SilentlyContinue | Where-Object Path -eq "$p\cyberos_jeu.exe").Count }
-New-Item -ItemType Directory -Force $T | Out-Null; Copy-Item "$Fabrique\cyberos_jeu.exe", "$PSScriptRoot\..\Installer le mode jeu.cmd", "$PSScriptRoot\..\Enlever le mode jeu.cmd" $T
+New-Item -ItemType Directory -Force $T | Out-Null; Copy-Item "$Fabrique\cyberos_jeu.exe" "$T\cyberos_lanceur.exe"; Copy-Item "$Fabrique\cyberos_jeu.exe", "$PSScriptRoot\..\Installer le mode jeu.cmd", "$PSScriptRoot\..\Enlever le mode jeu.cmd" $T
 Set-Content "$T\cyberos_jeu.exe" "[ZoneTransfer]`r`nZoneId=3" -Stream Zone.Identifier   # comme un fichier venu du web
 foreach ($fois in 1, 2) {   # deux fois : réinstaller par-dessus doit marcher aussi
   $c = Start-Process "$T\Installer le mode jeu.cmd" -ArgumentList silence -WindowStyle Hidden -PassThru; [void]$c.WaitForExit(60000); Start-Sleep 1; $v = (Get-ItemProperty $k).'CyberOS mode jeu'
