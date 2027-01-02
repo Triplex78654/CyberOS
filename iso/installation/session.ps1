@@ -1,5 +1,7 @@
 ﻿# CyberOS, à l'ouverture de la toute première session (lancé une fois par Windows, avec les droits d'administrateur)
 . "$PSScriptRoot\commun.ps1"
+# Installé à côté d'un autre Windows : l'installation est finie, on lui rend la première place au démarrage
+$q = Join-Path $PSScriptRoot 'defaut.txt'; if (Test-Path $q) { & bcdedit.exe /default (Get-Content $q -Raw).Trim() | Out-Null; Dire "démarrage rendu à l'autre Windows : code $LASTEXITCODE" }
 $niveau = Niveau; $rang = $RANG[$niveau]; if ($rang -eq 0) { Dire 'niveau origine : première session, rien à faire'; return }
 Dire "première session : $env:USERNAME"
 
@@ -16,4 +18,6 @@ Dire "tâches coupées : $n"
 
 # 3. Alimentation : PC fixe seulement (pas de batterie)
 if (-not (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { & powercfg.exe /hibernate off; & powercfg.exe /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c; Dire "alimentation : $((& powercfg.exe /getactivescheme) -replace '^.*\((.*)\).*$', '$1'), veille prolongée coupée" }
+# 4. Defender : la protection reste entière, mais ses analyses planifiées attendent que le PC soit libre et laissent le processeur aux jeux
+try { Set-MpPreference -ScanOnlyIfIdleEnabled $true -EnableLowCpuPriority $true -ScanAvgCPULoadFactor 20 -ErrorAction Stop; $m = Get-MpPreference; Dire "Defender : analyses seulement si le PC est libre ($($m.ScanOnlyIfIdleEnabled)), priorité basse ($($m.EnableLowCpuPriority)), $($m.ScanAvgCPULoadFactor) % du processeur au plus" } catch { Dire "Defender, réglage des analyses raté : $($_.Exception.Message)" }
 Dire 'première session finie'

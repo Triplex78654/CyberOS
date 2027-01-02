@@ -6,6 +6,8 @@ function Serie([string[]]$l) { foreach ($i in 1..5) { try { $s = New-Object IO.P
 function Suivante($n) { Set-Content "$ici\etape.txt" $n; Serie "$(Get-Date -Format HH:mm) redémarrage (étape $n)"; & shutdown.exe /r /t 3; exit }
 $etape = if (Test-Path "$ici\etape.txt") { [int](Get-Content "$ici\etape.txt") } else { 0 }; $niveau = Niveau
 
+$mode = if (Test-Path "$ici\mode.txt") { (Get-Content "$ici\mode.txt" -Raw).Trim() }; if ($mode) { . "$ici\etapes_a_cote.ps1"; return }
+
 if ($Installer) {
   # Première session : les mises à jour et le Store sont mis en pause dans les trois cas, sinon ils fausseraient la comparaison
   $k = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'; $d = (Get-Date).ToUniversalTime(); foreach ($n in 'PauseUpdates', 'PauseFeatureUpdates', 'PauseQualityUpdates') { $e = if ($n -eq 'PauseUpdates') { 'ExpiryTime' } else { 'EndTime' }; Set-ItemProperty $k "$($n)StartTime" $d.ToString('yyyy-MM-ddTHH:mm:ssZ'); Set-ItemProperty $k "$n$e" $d.AddDays(7).ToString('yyyy-MM-ddTHH:mm:ssZ') }
