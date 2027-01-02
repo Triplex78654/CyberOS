@@ -7,9 +7,9 @@ function Noter($ok, $t) { if (-not $ok) { $script:rates++ }; Dire "$(if ($ok) { 
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class W { [StructLayout(LayoutKind.Sequential)] public struct S { public uint v, c, e; }
- [DllImport("kernel32.dll")] static extern bool GetProcessInformation(IntPtr h, int k, ref S s, int n); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr x);
+ [DllImport("kernel32.dll")] static extern bool GetProcessInformation(IntPtr h, int k, ref S s, int n); [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
  public static bool Efficace(IntPtr h) { var s = new S { v = 1 }; GetProcessInformation(h, 4, ref s, 12); return (s.c & 1) == 1 && (s.e & 1) == 1; }
- public static void Devant(IntPtr w) { keybd_event(0x12, 0, 0, UIntPtr.Zero); SetForegroundWindow(w); keybd_event(0x12, 0, 2, UIntPtr.Zero); } }
+ public static void Devant(IntPtr w) { PostMessageW(w, 0x8000, IntPtr.Zero, IntPtr.Zero); } }
 '@
 $T = "$env:RUNNER_TEMP\mj"; Remove-Item $T -Recurse -Force -ErrorAction SilentlyContinue; $J = "$T\SteamLibrary\steamapps\common\Faux Jeu"; New-Item -ItemType Directory -Force $J, "$T\navigateur", "$T\ia", "$T\bureau", "$T\reglages" | Out-Null
 Copy-Item "$Fabrique\fauxjeu.exe" "$J\fauxjeu.exe"; Copy-Item "$Fabrique\fauxjeu.exe" "$T\bureau\pasunjeu.exe"; Copy-Item "$Fabrique\charge.exe" "$T\navigateur\chrome.exe"; Copy-Item "$Fabrique\charge.exe" "$T\ia\llama-server.exe"; Copy-Item "$Fabrique\cyberos_jeu.exe" "$T\cyberos_jeu.exe"
@@ -17,27 +17,28 @@ $env:CYBEROS_DOSSIER = "$T\reglages"; $n = $env:NUMBER_OF_PROCESSORS; $plan = { 
 Dire "$((Get-CimInstance Win32_OperatingSystem).Caption), $n cœurs, $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim())"
 $jouer = { param($nom, $s, $exe = "$J\fauxjeu.exe") Start-Process $exe -ArgumentList $nom, $s, "`"$Sortie\images.txt`"" -PassThru }
 function Chromes { @(Get-Process chrome -ErrorAction SilentlyContinue | Where-Object Path -like "$T*") }
+function Etats { (Chromes | ForEach-Object { "$($_.PriorityClass)$(if ([W]::Efficace($_.Handle)) { '+efficacité' })" }) -join ', ' }
 function Calmes { @(Chromes | Where-Object { "$($_.PriorityClass)" -eq 'Idle' -and [W]::Efficace($_.Handle) }).Count }
 
 # 1. Repères, sans le mode jeu : le faux jeu seul, puis avec les programmes de fond
 foreach ($i in 1, 2) { (& $jouer "seul-$i" 20).WaitForExit() }
-1..2 | ForEach-Object { Start-Process "$T\navigateur\chrome.exe" -ArgumentList ([math]::Ceiling($n / 2)), 200 -WindowStyle Hidden }; Start-Process "$T\ia\llama-server.exe" -ArgumentList 0, 1500, 'passage.txt' -WorkingDirectory "$T\ia" -WindowStyle Hidden; Start-Sleep 4
+1..2 | ForEach-Object { Start-Process "$T\navigateur\chrome.exe" -ArgumentList ([math]::Ceiling($n / 2)), 200 -WindowStyle Hidden }; Start-Process "$T\ia\llama-server.exe" -ArgumentList 0, 1500, 'passage.txt' -WorkingDirectory "$T\ia" -WindowStyle Hidden; Start-Sleep 4; $av = Etats; Dire "  programmes de fond au départ : $av"
 foreach ($i in 1, 2) { (& $jouer "fond-$i" 20).WaitForExit() }
 
 # 2. Le mode jeu au repos : il ne fait rien et ne pèse rien
 Start-Process "$T\cyberos_jeu.exe"; Start-Sleep 5; $m = Get-Process cyberos_jeu; Noter ([bool]$m) 'le mode jeu tourne'
-$txt = "$T\reglages\jeu.txt"; Noter (Test-Path $txt) 'fichier de réglages créé'; (Get-Content $txt -Encoding UTF8) -replace '^# llama-server\.exe', 'llama-server.exe' | Set-Content $txt -Encoding UTF8
+$txt = "$T\reglages\jeu.txt"; Noter (Test-Path $txt) 'fichier de réglages créé'; (Get-Content $txt -Encoding UTF8) -replace '^# llama-server\.exe', 'llama-server.exe' -replace '^bavard=non', 'bavard=oui' | Set-Content $txt -Encoding UTF8
 $p0 = & $plan; (& $jouer 'pas-un-jeu' 6 "$T\bureau\pasunjeu.exe").WaitForExit(); Noter ((Calmes) -eq 0 -and -not (Test-Path "$T\reglages\jeu_journal.txt")) 'un programme rangé ailleurs n''est pas pris pour un jeu'
 $m.Refresh(); $c0 = $m.TotalProcessorTime.TotalMilliseconds; Start-Sleep 20; $m.Refresh(); Dire ("  au repos : {0:n1} ms de processeur en 20 s, {1:n1} Mo réservés, {2:n1} Mo présents" -f ($m.TotalProcessorTime.TotalMilliseconds - $c0), ($m.PrivateMemorySize64 / 1MB), ($m.WorkingSet64 / 1MB)); Noter (($m.TotalProcessorTime.TotalMilliseconds - $c0) -lt 20) 'aucun travail au repos'
 
 # 3. Une partie : calmés, fermé, alimentation ; on sort du jeu, on y revient ; puis tout revient
 $g = & $jouer 'mode-jeu-1' 40; Start-Sleep 11; Noter ((Calmes) -eq 2) "programmes de fond calmés : $(Calmes) sur 2"; Noter (-not (Get-Process llama-server -ErrorAction SilentlyContinue)) 'serveur d''IA fermé'
 $p1 = & $plan; Dire "  alimentation : $p0 puis $p1"; Noter ($p1 -eq '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' -or $p1 -eq $p0) 'alimentation en performances élevées, si ce mode existe'
-$g.WaitForExit(); Start-Sleep 9; Noter ((Calmes) -eq 0 -and @(Chromes | Where-Object { "$($_.PriorityClass)" -eq 'Normal' }).Count -eq 2) 'après la partie, programmes de fond comme avant'
+$g.WaitForExit(); Start-Sleep 9; $ap = Etats; Noter ($ap -eq $av) "après la partie, programmes de fond comme avant : $ap"
 Noter ((& $plan) -eq $p0) 'alimentation comme avant'; $l = @(Get-Content "$T\ia\passage.txt"); Noter ($l.Count -eq 2 -and $l[0] -eq $l[1]) "serveur d'IA relancé, même dossier et mêmes options ($($l.Count) passages)"
 if ($l.Count -ge 2 -and $l[0] -ne $l[1]) { $l | ForEach-Object { Dire "    $_" } }
 (& $jouer 'mode-jeu-2' 20).WaitForExit(); Start-Sleep 8
-$g = & $jouer 'aller-retour' 30; Start-Sleep 8; $d = Calmes; $b = Start-Process "$T\bureau\pasunjeu.exe" -ArgumentList 'bureau', 6 -PassThru; Start-Sleep 4; $e = Calmes; $b.WaitForExit(); $g.Refresh(); [W]::Devant($g.MainWindowHandle); Start-Sleep 2; $f = Calmes; Noter ($d -eq 2 -and $e -eq 0 -and $f -eq 2) "sorti du jeu puis revenu : calmés $d, puis $e, puis $f"
+$g = & $jouer 'aller-retour' 30; Start-Sleep 8; $d = Calmes; $b = Start-Process "$T\bureau\pasunjeu.exe" -ArgumentList 'bureau', 6 -PassThru; Start-Sleep 4; $e = Calmes; $b.WaitForExit(); $g.Refresh(); [W]::Devant($g.MainWindowHandle); Start-Sleep 3; $f = Calmes; Noter ($d -eq 2 -and $e -eq 0 -and $f -eq 2) "sorti du jeu puis revenu : calmés $d, puis $e, puis $f"
 
 # 4. Tué en pleine partie : le lancement suivant remet tout
 Stop-Process -Name cyberos_jeu -Force; $g.WaitForExit(); Start-Sleep 2; $d = Calmes; Start-Process "$T\cyberos_jeu.exe"; Start-Sleep 4; Noter ($d -eq 2 -and (Calmes) -eq 0 -and (& $plan) -eq $p0) "tué en pleine partie : $d programmes restés calmés, $(Calmes) après le lancement suivant"

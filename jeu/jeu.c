@@ -26,7 +26,7 @@ typedef struct { DWORD pid; ULONGLONG cree; DWORD prio; ULONG masque, etat; ULON
 typedef struct { wchar_t nom[64], cmd[4096], dossier[MAX_PATH]; } FERME;
 
 static LISTE ralentir, fermer, jeux, pasUnJeu;
-static int veutAlim = 1, veutMemoire = 1;
+static int veutAlim = 1, veutMemoire = 1, bavard;
 static RALENTI lents[MAXP]; static int nLents;
 static FERME fermes[16]; static int nFermes;
 static wchar_t dossier[MAX_PATH], jeuNom[64]; static DWORD jeuPid; static ULONGLONG jeuCree, debut, tJeu; static LONGLONG idle0, total0;
@@ -43,7 +43,7 @@ L"[fermer]     # fermés au début de la partie, relancés à la fin. Enlève le
 L"# llama-server.exe\r\n# ollama.exe\r\n\r\n"
 L"[jeux]       # à prendre pour un jeu, en plus de ceux que CyberOS reconnaît tout seul\r\n\r\n"
 L"[pas-un-jeu]\r\nwallpaper32.exe\r\nwallpaper64.exe\r\nUnrealCEFSubProcess.exe\r\nCrashReportClient.exe\r\n\r\n"
-L"[reglages]\r\nalimentation=oui   # Performances élevées pendant la partie, puis le réglage d'avant\r\nmemoire=oui        # rend de la mémoire au jeu s'il en reste moins d'un quart\r\n";
+L"[reglages]\r\nalimentation=oui   # Performances élevées pendant la partie, puis le réglage d'avant\r\nmemoire=oui        # rend de la mémoire au jeu s'il en reste moins d'un quart\r\nbavard=non         # oui : note dans le journal chaque programme qui passe au premier plan\r\n";
 
 // Jamais touchés, même s'ils sont écrits dans la liste : Windows, le son, l'affichage, la protection et les anti-triche
 static const wchar_t *JAMAIS[] = { L"system", L"registry", L"smss.exe", L"csrss.exe", L"wininit.exe", L"winlogon.exe", L"services.exe", L"lsass.exe", L"svchost.exe", L"dwm.exe", L"explorer.exe", L"audiodg.exe", L"fontdrvhost.exe", L"ctfmon.exe",
@@ -63,7 +63,7 @@ static int dans(const LISTE *l, const wchar_t *n) { for (int i = 0; i < l->n; i+
 static int intouchable(const wchar_t *n) { for (size_t i = 0; i < ARRAYSIZE(JAMAIS); i++) if (StrStrIW(n, JAMAIS[i]) == n) return 1; return 0; }
 
 static void lireReglages(void) {
-  wchar_t p[MAX_PATH]; swprintf(p, MAX_PATH, L"%ls\\jeu.txt", dossier); ralentir.n = fermer.n = jeux.n = pasUnJeu.n = 0; veutAlim = veutMemoire = 1;
+  wchar_t p[MAX_PATH]; swprintf(p, MAX_PATH, L"%ls\\jeu.txt", dossier); ralentir.n = fermer.n = jeux.n = pasUnJeu.n = 0; veutAlim = veutMemoire = 1; bavard = 0;
   HANDLE h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); DWORD e;
   if (h == INVALID_HANDLE_VALUE) { h = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL); if (h != INVALID_HANDLE_VALUE) { char u[8192]; int o = WideCharToMultiByte(CP_UTF8, 0, DEFAUT, -1, u, sizeof u, NULL, NULL); WriteFile(h, "\xEF\xBB\xBF", 3, &e, NULL); WriteFile(h, u, o - 1, &e, NULL); CloseHandle(h); }
     h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return; }
@@ -73,7 +73,7 @@ static void lireReglages(void) {
   for (wchar_t *x = wcstok_s(w, L"\r\n", &ctx); x; x = wcstok_s(NULL, L"\r\n", &ctx)) {
     wchar_t *d = wcschr(x, L'#'); if (d) *d = 0; StrTrimW(x, L" \t"); if (!*x) continue;
     if (*x == L'[') { reg = !_wcsnicmp(x, L"[reglages]", 10); l = !_wcsnicmp(x, L"[ralentir]", 10) ? &ralentir : !_wcsnicmp(x, L"[fermer]", 8) ? &fermer : !_wcsnicmp(x, L"[jeux]", 6) ? &jeux : !_wcsnicmp(x, L"[pas-un-jeu]", 12) ? &pasUnJeu : NULL; continue; }
-    if (reg) { int oui = StrStrIW(x, L"=oui") || StrStrIW(x, L"= oui"); if (!_wcsnicmp(x, L"alimentation", 12)) veutAlim = oui; else if (!_wcsnicmp(x, L"memoire", 7)) veutMemoire = oui; }
+    if (reg) { int oui = StrStrIW(x, L"=oui") || StrStrIW(x, L"= oui"); if (!_wcsnicmp(x, L"alimentation", 12)) veutAlim = oui; else if (!_wcsnicmp(x, L"memoire", 7)) veutMemoire = oui; else if (!_wcsnicmp(x, L"bavard", 6)) bavard = oui; }
     else if (l && l->n < 128) { wcsncpy(l->l[l->n].n, x, 63); l->l[l->n++].n[63] = 0; }
   }
 }
@@ -186,6 +186,7 @@ static void finPartie(void) {
 static ULONGLONG tPremier;
 static void regarder(HWND w) {
   DWORD pid = 0; GetWindowThreadProcessId(w, &pid); if (!pid || pid == GetCurrentProcessId()) return;
+  if (bavard) { wchar_t c[1024] = L"?"; chemin(pid, c, 1024, NULL, NULL); journal(L"  au premier plan : %ls (%lu)", PathFindFileNameW(c), pid); }
   if (jeuPid) { int d = pid == jeuPid; if (d != devant) { devant = d; if (d) calmer(); else remettreLents(); noterReste(); } return; }   // sorti du jeu un moment : tout redevient normal
   wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (chemin(pid, c, 1024, &cr, &t) && cr && estUnJeu(c)) { tPremier = t; debutPartie(pid, cr, c, 0); }
 }
