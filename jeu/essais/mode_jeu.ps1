@@ -51,6 +51,10 @@ Stop-Process -Name cyberos_jeu -Force; $g.WaitForExit(); Start-Sleep 2; $d = Cal
 # 5. Arrêt propre en pleine partie
 $g = & $jouer 'arret' 20; Start-Sleep 9; $d = Calmes; $a = Start-Process "$T\cyberos_jeu.exe" -ArgumentList '--arret' -PassThru -Wait; Noter ($d -eq 2 -and (Calmes) -eq 0 -and -not (Get-Process cyberos_jeu -ErrorAction SilentlyContinue) -and (& $plan) -eq $p0) "arrêt demandé en pleine partie : calmés $d, puis $(Calmes) ; code $($a.ExitCode)"; $g.WaitForExit()
 Get-Process chrome, llama-server -ErrorAction SilentlyContinue | Where-Object Path -like "$T*" | Stop-Process -Force
+# 6. Installer, puis enlever, comme avec un double-clic
+$k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $d = "$env:LOCALAPPDATA\CyberOS\programmes"; New-Item -ItemType Directory -Force "$T\don" | Out-Null; Copy-Item "$Fabrique\cyberos_jeu.exe", "$PSScriptRoot\..\Installer le mode jeu.cmd", "$PSScriptRoot\..\Enlever le mode jeu.cmd" "$T\don"
+Start-Process "$T\don\Installer le mode jeu.cmd" -ArgumentList silence -WindowStyle Hidden; Start-Sleep 6; $v = (Get-ItemProperty $k).'CyberOS mode jeu'; Noter ($v -eq "`"$d\cyberos_jeu.exe`"" -and @(Get-Process cyberos_jeu -ErrorAction SilentlyContinue | Where-Object Path -eq "$d\cyberos_jeu.exe").Count -eq 1) "installé : lancé, et prévu à chaque session ($v)"
+Start-Process "$T\don\Enlever le mode jeu.cmd" -ArgumentList silence -WindowStyle Hidden; Start-Sleep 6; Noter (-not (Get-ItemProperty $k).'CyberOS mode jeu' -and -not (Test-Path $d) -and -not (Get-Process cyberos_jeu -ErrorAction SilentlyContinue)) 'enlevé : plus rien ne tourne ni ne se lance'
 Dire '--- journal des parties'; Get-Content "$T\reglages\jeu_journal.txt" -Encoding UTF8 | ForEach-Object { Dire "  $_" }
 Dire '--- images du faux jeu'; Get-Content "$Sortie\images.txt" | Where-Object { $_ -notmatch 'pas-un-jeu|bureau|arret|aller' } | ForEach-Object { Dire "  $_" }
 Dire $(if ($rates) { "$rates contrôle(s) raté(s)" } else { 'tout est bon' }); if ($rates) { exit 1 }
