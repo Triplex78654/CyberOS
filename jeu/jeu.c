@@ -18,15 +18,21 @@
 #include <math.h>
 #include <stddef.h>
 
+// Fonctions de Windows 10 et 11 que tous les compilateurs libres ne déclarent pas encore
+WINBASEAPI WINBOOL WINAPI GetSystemCpuSetInformation(PSYSTEM_CPU_SET_INFORMATION, ULONG, PULONG, HANDLE, ULONG);
+WINBASEAPI WINBOOL WINAPI GetProcessDefaultCpuSets(HANDLE, PULONG, ULONG, PULONG);
+WINBASEAPI WINBOOL WINAPI SetProcessDefaultCpuSets(HANDLE, const ULONG *, ULONG);
+
 #define CLASSE L"CYBEROS_JEU"
 #define MAXP 512
 typedef struct { wchar_t n[64]; } NOM;
 typedef struct { NOM l[128]; int n; } LISTE;
-typedef struct { DWORD pid; ULONGLONG cree; DWORD prio; ULONG masque, etat; ULONGLONG t0; } RALENTI;
-typedef struct { wchar_t nom[64], cmd[4096], dossier[MAX_PATH]; } FERME;
+typedef struct { DWORD pid; ULONGLONG cree; DWORD prio; ULONG masque, etat; int range; ULONGLONG t0; } RALENTI;
+typedef struct { wchar_t nom[64], cmd[4096], dossier[MAX_PATH]; int cache; } FERME;
 
 static LISTE ralentir, fermer, jeux, pasUnJeu;
-static int veutAlim = 1, veutMemoire = 1, bavard;
+static int veutAlim = 1, veutMemoire = 1, veutCoins = 1, bavard;
+static ULONG coins[32]; static int nCoins, nCoeursCoins, nCoeurs;   // les quelques cœurs laissés aux programmes calmés
 static RALENTI lents[MAXP]; static int nLents;
 static FERME fermes[16]; static int nFermes;
 static wchar_t dossier[MAX_PATH], jeuNom[64]; static DWORD jeuPid; static ULONGLONG jeuCree, debut, tJeu; static LONGLONG idle0, total0;
@@ -43,7 +49,7 @@ L"[fermer]     # fermés au début de la partie, relancés à la fin. Enlève le
 L"# llama-server.exe\r\n# ollama.exe\r\n\r\n"
 L"[jeux]       # à prendre pour un jeu, en plus de ceux que CyberOS reconnaît tout seul\r\n\r\n"
 L"[pas-un-jeu]\r\nwallpaper32.exe\r\nwallpaper64.exe\r\nUnrealCEFSubProcess.exe\r\nCrashReportClient.exe\r\n\r\n"
-L"[reglages]\r\nalimentation=oui   # Performances élevées pendant la partie, puis le réglage d'avant\r\nmemoire=oui        # rend de la mémoire au jeu s'il en reste moins d'un quart\r\nbavard=non         # oui : note dans le journal chaque programme qui passe au premier plan\r\n";
+L"[reglages]\r\nalimentation=oui   # Performances élevées pendant la partie, puis le réglage d'avant\r\nmemoire=oui        # rend de la mémoire au jeu s'il en reste moins d'un quart\r\ncoeurs=oui         # range les programmes calmés sur un quart des cœurs, les moins rapides ; le jeu garde le droit d'aller partout\r\nbavard=non         # oui : note dans le journal chaque programme qui passe au premier plan\r\n";
 
 // Jamais touchés, même s'ils sont écrits dans la liste : Windows, le son, l'affichage, la protection et les anti-triche
 static const wchar_t *JAMAIS[] = { L"system", L"registry", L"smss.exe", L"csrss.exe", L"wininit.exe", L"winlogon.exe", L"services.exe", L"lsass.exe", L"svchost.exe", L"dwm.exe", L"explorer.exe", L"audiodg.exe", L"fontdrvhost.exe", L"ctfmon.exe",
@@ -63,7 +69,7 @@ static int dans(const LISTE *l, const wchar_t *n) { for (int i = 0; i < l->n; i+
 static int intouchable(const wchar_t *n) { for (size_t i = 0; i < ARRAYSIZE(JAMAIS); i++) if (StrStrIW(n, JAMAIS[i]) == n) return 1; return 0; }
 
 static void lireReglages(void) {
-  wchar_t p[MAX_PATH]; swprintf(p, MAX_PATH, L"%ls\\jeu.txt", dossier); ralentir.n = fermer.n = jeux.n = pasUnJeu.n = 0; veutAlim = veutMemoire = 1; bavard = 0;
+  wchar_t p[MAX_PATH]; swprintf(p, MAX_PATH, L"%ls\\jeu.txt", dossier); ralentir.n = fermer.n = jeux.n = pasUnJeu.n = 0; veutAlim = veutMemoire = veutCoins = 1; bavard = 0;
   HANDLE h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); DWORD e;
   if (h == INVALID_HANDLE_VALUE) { h = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL); if (h != INVALID_HANDLE_VALUE) { char u[8192]; int o = WideCharToMultiByte(CP_UTF8, 0, DEFAUT, -1, u, sizeof u, NULL, NULL); WriteFile(h, "\xEF\xBB\xBF", 3, &e, NULL); WriteFile(h, u, o - 1, &e, NULL); CloseHandle(h); }
     h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return; }
@@ -73,7 +79,7 @@ static void lireReglages(void) {
   for (wchar_t *x = wcstok_s(w, L"\r\n", &ctx); x; x = wcstok_s(NULL, L"\r\n", &ctx)) {
     wchar_t *d = wcschr(x, L'#'); if (d) *d = 0; StrTrimW(x, L" \t"); if (!*x) continue;
     if (*x == L'[') { reg = !_wcsnicmp(x, L"[reglages]", 10); l = !_wcsnicmp(x, L"[ralentir]", 10) ? &ralentir : !_wcsnicmp(x, L"[fermer]", 8) ? &fermer : !_wcsnicmp(x, L"[jeux]", 6) ? &jeux : !_wcsnicmp(x, L"[pas-un-jeu]", 12) ? &pasUnJeu : NULL; continue; }
-    if (reg) { int oui = StrStrIW(x, L"=oui") || StrStrIW(x, L"= oui"); if (!_wcsnicmp(x, L"alimentation", 12)) veutAlim = oui; else if (!_wcsnicmp(x, L"memoire", 7)) veutMemoire = oui; else if (!_wcsnicmp(x, L"bavard", 6)) bavard = oui; }
+    if (reg) { int oui = StrStrIW(x, L"=oui") || StrStrIW(x, L"= oui"); if (!_wcsnicmp(x, L"alimentation", 12)) veutAlim = oui; else if (!_wcsnicmp(x, L"memoire", 7)) veutMemoire = oui; else if (!_wcsnicmp(x, L"coeurs", 6)) veutCoins = oui; else if (!_wcsnicmp(x, L"bavard", 6)) bavard = oui; }
     else if (l && l->n < 128) { wcsncpy(l->l[l->n].n, x, 63); l->l[l->n++].n[63] = 0; }
   }
 }
@@ -109,11 +115,26 @@ static void lireReste(void) {
   CloseHandle(h); if (!ok) nLents = alimChangee = 0;
 }
 
+// Un cœur partage ses ressources entre ses deux fils : un programme de fond, même en priorité basse, ralentit le jeu qui tourne sur l'autre fil.
+// On range donc les programmes calmés sur un quart des cœurs, les moins rapides selon Windows. Le jeu, lui, n'est limité à rien.
+typedef struct { int groupe, coeur, classe, rang, n; ULONG id[8]; } COEUR;
+static int parRang(const void *a, const void *b) { const COEUR *x = a, *y = b; return x->classe != y->classe ? x->classe - y->classe : x->rang != y->rang ? x->rang - y->rang : y->coeur - x->coeur; }
+static void choisirCoins(void) {
+  ULONG t = 0; GetSystemCpuSetInformation(NULL, 0, &t, GetCurrentProcess(), 0); BYTE *b = malloc(t + 64); static COEUR c[128]; int n = 0;
+  if (!b || !GetSystemCpuSetInformation((PSYSTEM_CPU_SET_INFORMATION)b, t, &t, GetCurrentProcess(), 0)) { free(b); return; }
+  for (BYTE *p = b; p < b + t; p += ((SYSTEM_CPU_SET_INFORMATION *)p)->Size) { SYSTEM_CPU_SET_INFORMATION *s = (void *)p; if (s->Type != CpuSetInformation) continue;
+    int k = 0; while (k < n && !(c[k].groupe == s->CpuSet.Group && c[k].coeur == s->CpuSet.CoreIndex)) k++; if (k == 128) continue;
+    if (k == n) { n++; c[k] = (COEUR){ .groupe = s->CpuSet.Group, .coeur = s->CpuSet.CoreIndex, .classe = s->CpuSet.EfficiencyClass, .rang = s->CpuSet.SchedulingClass }; }
+    if (c[k].n < 8) c[k].id[c[k].n++] = s->CpuSet.Id; }
+  free(b); nCoeurs = n; if (n < 2) return; qsort(c, n, sizeof *c, parRang); nCoeursCoins = max(1, n / 4); for (int i = 0; i < nCoeursCoins; i++) for (int j = 0; j < c[i].n && nCoins < 32; j++) coins[nCoins++] = c[i].id[j];
+}
+#define DROITS (PROCESS_SET_INFORMATION | PROCESS_SET_LIMITED_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION)
+
 static ULONGLONG autresTemps;   // travail des programmes calmés, pendant la partie
 static int regler(HANDLE h, DWORD prio, ULONG masque, ULONG etat) { PROCESS_POWER_THROTTLING_STATE s = { 1, masque, etat }; return SetPriorityClass(h, prio) && SetProcessInformation(h, ProcessPowerThrottling, &s, sizeof s); }
 static void remettreLents(void) {
-  for (int i = 0; i < nLents; i++) { HANDLE h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, lents[i].pid); if (!h) continue; ULONGLONG t = 0;
-    if (naissance(h, &t) == lents[i].cree) { regler(h, lents[i].prio, lents[i].masque, lents[i].etat); autresTemps += t - lents[i].t0; } CloseHandle(h); }
+  for (int i = 0; i < nLents; i++) { HANDLE h = OpenProcess(DROITS, FALSE, lents[i].pid); if (!h) continue; ULONGLONG t = 0;
+    if (naissance(h, &t) == lents[i].cree) { regler(h, lents[i].prio, lents[i].masque, lents[i].etat); if (lents[i].range) SetProcessDefaultCpuSets(h, NULL, 0); autresTemps += t - lents[i].t0; } CloseHandle(h); }
   nLents = 0;
 }
 static int calmer(void) {
@@ -122,9 +143,11 @@ static int calmer(void) {
   for (BOOL b = Process32FirstW(p, &e); b && nLents < MAXP; b = Process32NextW(p, &e)) {
     if (e.th32ProcessID == moi || e.th32ProcessID == jeuPid || !dans(&ralentir, e.szExeFile) || intouchable(e.szExeFile) || !_wcsicmp(e.szExeFile, jeuNom) || !ProcessIdToSessionId(e.th32ProcessID, &s) || s != ma) continue;
     int deja = 0; for (int i = 0; i < nLents; i++) if (lents[i].pid == e.th32ProcessID) deja = 1; if (deja) continue;
-    HANDLE h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, e.th32ProcessID); if (!h) continue;
+    HANDLE h = OpenProcess(DROITS, FALSE, e.th32ProcessID); if (!h) continue;
     RALENTI r = { .pid = e.th32ProcessID }; PROCESS_POWER_THROTTLING_STATE q = { .Version = 1 }; r.cree = naissance(h, &r.t0); r.prio = GetPriorityClass(h); if (GetProcessInformation(h, ProcessPowerThrottling, &q, sizeof q)) { r.masque = q.ControlMask; r.etat = q.StateMask; }
-    if (r.prio && regler(h, IDLE_PRIORITY_CLASS, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_EXECUTION_SPEED)) { lents[nLents++] = r; nouveaux++; }
+    if (r.prio && regler(h, IDLE_PRIORITY_CLASS, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_EXECUTION_SPEED)) {
+      ULONG v[32], k = 0; if (veutCoins && nCoins && GetProcessDefaultCpuSets(h, v, 32, &k) && !k) r.range = SetProcessDefaultCpuSets(h, coins, nCoins) != 0;
+      lents[nLents++] = r; nouveaux++; }
     CloseHandle(h);
   }
   CloseHandle(p); return nouveaux;
@@ -153,7 +176,7 @@ static void fermerTout(void) {
     dossierDe(h, f.dossier);
     CHERCHE c = { e.th32ProcessID, 0 }; EnumWindows(saluer, (LPARAM)&c); int parti = 0;
     if (c.n) parti = WaitForSingleObject(h, 5000) == WAIT_OBJECT_0;   // une fenêtre : on lui demande poliment. Si elle refuse (travail à enregistrer), on la laisse
-    else { if (AttachConsole(e.th32ProcessID)) { SetConsoleCtrlHandler(NULL, TRUE); GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0); parti = WaitForSingleObject(h, 3000) == WAIT_OBJECT_0; FreeConsole(); SetConsoleCtrlHandler(NULL, FALSE); }
+    else { f.cache = 1; if (AttachConsole(e.th32ProcessID)) { HWND cw = GetConsoleWindow(); f.cache = !cw || !IsWindowVisible(cw); SetConsoleCtrlHandler(NULL, TRUE); GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0); parti = WaitForSingleObject(h, 3000) == WAIT_OBJECT_0; FreeConsole(); SetConsoleCtrlHandler(NULL, FALSE); }
       if (!parti) { TerminateProcess(h, 0); parti = WaitForSingleObject(h, 3000) == WAIT_OBJECT_0; } }
     CloseHandle(h); journal(parti ? L"  fermé : %ls" : L"  a refusé de se fermer, laissé ouvert : %ls", f.nom); if (parti && f.cmd[0]) fermes[nFermes++] = f;
   }
@@ -162,7 +185,7 @@ static void fermerTout(void) {
 static int tourne(const wchar_t *n) { HANDLE p = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); PROCESSENTRY32W e = { .dwSize = sizeof e }; int oui = 0; for (BOOL b = Process32FirstW(p, &e); b && !oui; b = Process32NextW(p, &e)) oui = !_wcsicmp(e.szExeFile, n); CloseHandle(p); return oui; }
 static void relancer(void) {
   for (int i = 0; i < nFermes; i++) { FERME *f = &fermes[i]; if (tourne(f->nom)) continue; STARTUPINFOW s = { .cb = sizeof s, .dwFlags = STARTF_USESHOWWINDOW, .wShowWindow = SW_SHOWMINNOACTIVE }; PROCESS_INFORMATION q;
-    if (CreateProcessW(NULL, f->cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, f->dossier[0] ? f->dossier : NULL, &s, &q)) { CloseHandle(q.hThread); CloseHandle(q.hProcess); journal(L"  relancé : %ls", f->nom); } else journal(L"  pas pu relancer %ls (erreur %lu)", f->nom, GetLastError()); }
+    if (CreateProcessW(NULL, f->cmd, NULL, NULL, FALSE, f->cache ? CREATE_NO_WINDOW : CREATE_NEW_CONSOLE, NULL, f->dossier[0] ? f->dossier : NULL, &s, &q)) { CloseHandle(q.hThread); CloseHandle(q.hProcess); journal(L"  relancé : %ls%ls", f->nom, f->cache ? L" (sans fenêtre, comme avant)" : L""); } else journal(L"  pas pu relancer %ls (erreur %lu)", f->nom, GetLastError()); }
   nFermes = 0;
 }
 
@@ -175,7 +198,7 @@ static void temps(LONGLONG *i, LONGLONG *t) { FILETIME a, k, u; GetSystemTimes(&
 
 static void debutPartie(DWORD pid, ULONGLONG cree, const wchar_t *c, ULONGLONG tj) {
   lireReglages(); if (!estUnJeu(c)) return; jeuPid = pid; jeuCree = cree; tJeu = tj; wcsncpy(jeuNom, PathFindFileNameW(c), 63); debut = GetTickCount64(); autresTemps = 0; temps(&idle0, &total0); devant = 1;
-  journal(L"%ls : début de la partie", jeuNom); fermerTout(); plus = calmer(); rendreMemoire(); alimentation(1); noterReste(); journal(L"  %d programmes calmés%ls", plus, alimChangee ? L", alimentation : Performances élevées" : L""); SetTimer(fen, 1, 5000, NULL);
+  journal(L"%ls : début de la partie", jeuNom); fermerTout(); plus = calmer(); rendreMemoire(); alimentation(1); noterReste(); { wchar_t q[96] = L""; if (plus && veutCoins && nCoins) swprintf(q, 96, L", rangés sur %d cœur%ls sur %d", nCoeursCoins, nCoeursCoins > 1 ? L"s" : L"", nCoeurs); journal(L"  %d programmes calmés%ls%ls", plus, q, alimChangee ? L", alimentation : Performances élevées" : L""); } SetTimer(fen, 1, 5000, NULL);
 }
 static void finPartie(void) {
   LONGLONG i, t; temps(&i, &t); double duree = (GetTickCount64() - debut) / 1000.0; double occupe = (double)((t - total0) - (i - idle0)) / 1e7; SYSTEM_INFO s; GetSystemInfo(&s);
@@ -186,13 +209,13 @@ static void finPartie(void) {
 static ULONGLONG tPremier;
 static void regarder(HWND w) {
   DWORD pid = 0; GetWindowThreadProcessId(w, &pid); if (!pid || pid == GetCurrentProcessId()) return;
-  if (bavard) { wchar_t c[1024] = L"?"; chemin(pid, c, 1024, NULL, NULL); journal(L"  au premier plan : %ls (%lu)", PathFindFileNameW(c), pid); }
+  static DWORD dernier; if (bavard && pid != dernier) { dernier = pid; wchar_t c[1024] = L"?"; chemin(pid, c, 1024, NULL, NULL); journal(L"  au premier plan : %ls (%lu)", PathFindFileNameW(c), pid); }
   if (jeuPid) { int d = pid == jeuPid; if (d != devant) { devant = d; if (d) calmer(); else remettreLents(); noterReste(); } return; }   // sorti du jeu un moment : tout redevient normal
   wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (chemin(pid, c, 1024, &cr, &t) && cr && estUnJeu(c)) { tPremier = t; debutPartie(pid, cr, c, 0); }
 }
 static void CALLBACK devantChange(HWINEVENTHOOK a, DWORD ev, HWND w, LONG o, LONG k, DWORD f, DWORD t) { (void)a; (void)ev; (void)k; (void)f; (void)t; if (o == OBJID_WINDOW && w) regarder(w); }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
-  if (m == WM_TIMER) { wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (!chemin(jeuPid, c, 1024, &cr, &t) || cr != jeuCree) { finPartie(); HWND f = GetForegroundWindow(); if (f) regarder(f); } else { tJeu = t - tPremier; if (devant && calmer()) noterReste(); } return 0; }
+  if (m == WM_TIMER) { wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (!chemin(jeuPid, c, 1024, &cr, &t) || cr != jeuCree) { finPartie(); HWND f = GetForegroundWindow(); if (f) regarder(f); } else { tJeu = t - tPremier; HWND f = GetForegroundWindow(); if (f) regarder(f); if (devant && calmer()) noterReste(); } return 0; }
   if (m == WM_ENDSESSION && !a) return 0;
   if (m == WM_CLOSE || m == WM_ENDSESSION) { if (jeuPid) finPartie(); DestroyWindow(w); return 0; }
   if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
@@ -204,7 +227,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE av, PWSTR ligne, int vue) {
   if (StrStrIW(ligne, L"--arret")) { HWND w = FindWindowW(CLASSE, NULL); if (!w) return 0; DWORD q; GetWindowThreadProcessId(w, &q); HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, q); PostMessageW(w, WM_CLOSE, 0, 0); int r = h ? WaitForSingleObject(h, 20000) != WAIT_OBJECT_0 : 0; if (h) CloseHandle(h); return r; }
   CreateMutexW(NULL, FALSE, L"Local\\CYBEROS_JEU"); if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
   if (!GetEnvironmentVariableW(L"CYBEROS_DOSSIER", dossier, MAX_PATH)) { wchar_t *l = NULL; SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &l); swprintf(dossier, MAX_PATH, L"%ls\\CyberOS", l ? l : L"."); CoTaskMemFree(l); }
-  CreateDirectoryW(dossier, NULL); lireReglages(); lireReste(); if (nLents || alimChangee) { journal(L"arrêt brutal la dernière fois : tout est remis comme avant"); remettreLents(); alimentation(0); noterReste(); }
+  CreateDirectoryW(dossier, NULL); choisirCoins(); lireReglages(); lireReste(); if (nLents || alimChangee) { journal(L"arrêt brutal la dernière fois : tout est remis comme avant"); remettreLents(); alimentation(0); noterReste(); }
   WNDCLASSW c = { .lpfnWndProc = proc, .hInstance = inst, .lpszClassName = CLASSE }; RegisterClassW(&c); fen = CreateWindowExW(WS_EX_TOOLWINDOW, CLASSE, L"CyberOS, mode jeu", WS_POPUP, 0, 0, 0, 0, NULL, NULL, inst, NULL); if (!fen) return 2;
   PROCESS_POWER_THROTTLING_STATE s = { 1, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_EXECUTION_SPEED }; SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &s, sizeof s);
   HWINEVENTHOOK h = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, devantChange, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); if (!h) return 3;

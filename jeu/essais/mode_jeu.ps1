@@ -8,6 +8,7 @@ Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class W { [StructLayout(LayoutKind.Sequential)] public struct S { public uint v, c, e; }
  [DllImport("kernel32.dll")] static extern bool GetProcessInformation(IntPtr h, int k, ref S s, int n); [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
+ [DllImport("kernel32.dll")] static extern bool GetProcessDefaultCpuSets(IntPtr h, uint[] v, int n, out int k); public static int Coeurs(IntPtr h) { int k; GetProcessDefaultCpuSets(h, new uint[64], 64, out k); return k; }
  public static bool Efficace(IntPtr h) { var s = new S { v = 1 }; GetProcessInformation(h, 4, ref s, 12); return (s.c & 1) == 1 && (s.e & 1) == 1; }
  public static void Devant(IntPtr w) { PostMessageW(w, 0x8000, IntPtr.Zero, IntPtr.Zero); } }
 '@
@@ -17,7 +18,7 @@ $env:CYBEROS_DOSSIER = "$T\reglages"; $n = $env:NUMBER_OF_PROCESSORS; $plan = { 
 Dire "$((Get-CimInstance Win32_OperatingSystem).Caption), $n cœurs, $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim())"
 $jouer = { param($nom, $s, $exe = "$J\fauxjeu.exe") Start-Process $exe -ArgumentList $nom, $s, "`"$Sortie\images.txt`"" -PassThru }
 function Chromes { @(Get-Process chrome -ErrorAction SilentlyContinue | Where-Object Path -like "$T*") }
-function Etats { (Chromes | ForEach-Object { "$($_.PriorityClass)$(if ([W]::Efficace($_.Handle)) { '+efficacité' })" }) -join ', ' }
+function Etats { (Chromes | ForEach-Object { "$($_.PriorityClass)$(if ([W]::Efficace($_.Handle)) { '+efficacité' })$(if ([W]::Coeurs($_.Handle)) { "+rangé sur $([W]::Coeurs($_.Handle)) fils" })" }) -join ', ' }
 function Calmes { @(Chromes | Where-Object { "$($_.PriorityClass)" -eq 'Idle' -and [W]::Efficace($_.Handle) }).Count }
 
 # 1. Repères, sans le mode jeu : le faux jeu seul, puis avec les programmes de fond
@@ -32,7 +33,7 @@ $p0 = & $plan; (& $jouer 'pas-un-jeu' 6 "$T\bureau\pasunjeu.exe").WaitForExit();
 $m.Refresh(); $c0 = $m.TotalProcessorTime.TotalMilliseconds; Start-Sleep 20; $m.Refresh(); Dire ("  au repos : {0:n1} ms de processeur en 20 s, {1:n1} Mo réservés, {2:n1} Mo présents" -f ($m.TotalProcessorTime.TotalMilliseconds - $c0), ($m.PrivateMemorySize64 / 1MB), ($m.WorkingSet64 / 1MB)); Noter (($m.TotalProcessorTime.TotalMilliseconds - $c0) -lt 20) 'aucun travail au repos'
 
 # 3. Une partie : calmés, fermé, alimentation ; on sort du jeu, on y revient ; puis tout revient
-$g = & $jouer 'mode-jeu-1' 40; Start-Sleep 11; Noter ((Calmes) -eq 2) "programmes de fond calmés : $(Calmes) sur 2"; Noter (-not (Get-Process llama-server -ErrorAction SilentlyContinue)) 'serveur d''IA fermé'
+$g = & $jouer 'mode-jeu-1' 40; Start-Sleep 11; Noter ((Calmes) -eq 2) "programmes de fond calmés : $(Etats)"; Noter (-not (Get-Process llama-server -ErrorAction SilentlyContinue)) 'serveur d''IA fermé'
 $p1 = & $plan; Dire "  alimentation : $p0 puis $p1"; Noter ($p1 -eq '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' -or $p1 -eq $p0) 'alimentation en performances élevées, si ce mode existe'
 $g.WaitForExit(); Start-Sleep 9; $ap = Etats; Noter ($ap -eq $av) "après la partie, programmes de fond comme avant : $ap"
 Noter ((& $plan) -eq $p0) 'alimentation comme avant'; $l = @(Get-Content "$T\ia\passage.txt"); Noter ($l.Count -eq 2 -and $l[0] -eq $l[1]) "serveur d'IA relancé, même dossier et mêmes options ($($l.Count) passages)"
