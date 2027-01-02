@@ -1,6 +1,5 @@
-﻿# Essai de la recherche de CyberOS sur un Windows jetable : ce qu'elle trouve, sa vitesse, la touche, et son silence pendant une partie.
+﻿# Essai de la recherche de CyberOS sur un Windows jetable (lancé par lanceur.yml) : ce qu'elle trouve, sa vitesse, la touche, et son silence pendant une partie.
 param([string]$Fabrique = 'fabrique', [string]$Sortie = 'resultats')
- Lancé par lanceur.yml.
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $rates = 0; New-Item -ItemType Directory -Force $Sortie | Out-Null; $Sortie = (Resolve-Path $Sortie).Path; $Fabrique = (Resolve-Path $Fabrique).Path
 function Noter($ok, $t) { if (-not $ok) { $script:rates++ }; Write-Host "$(if ($ok) { '  ok   ' } else { '  RATÉ ' })$t" }
 Add-Type @'
