@@ -16,7 +16,9 @@ int wmain(int argc, wchar_t **argv) {
   HWND w = CreateWindowExW(0, c.lpszClassName, L"Faux jeu 3D", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 60, 60, 800, 480, NULL, NULL, c.hInstance, NULL); keybd_event(0, 0, 0, 0); SetForegroundWindow(w);
   DXGI_SWAP_CHAIN_DESC d = { .BufferDesc = { .Format = DXGI_FORMAT_R8G8B8A8_UNORM }, .SampleDesc = { 1, 0 }, .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, .BufferCount = 2, .OutputWindow = w, .Windowed = TRUE, .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD };
   ID3D11Device *dev; ID3D11DeviceContext *ctx; IDXGISwapChain *sc; HRESULT h = E_FAIL; D3D_DRIVER_TYPE t[] = { D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP };
-  for (int i = 0; i < 2 && FAILED(h); i++) h = D3D11CreateDeviceAndSwapChain(NULL, t[i], NULL, 0, NULL, 0, D3D11_SDK_VERSION, &d, &sc, &dev, NULL, &ctx); if (FAILED(h)) { printf("pas de Direct3D : %08lx\n", h); return 2; }
+  for (int i = 0; i < 2 && FAILED(h); i++)
+    h = D3D11CreateDeviceAndSwapChain(NULL, t[i], NULL, 0, NULL, 0, D3D11_SDK_VERSION, &d, &sc, &dev, NULL, &ctx);
+  if (FAILED(h)) { printf("pas de Direct3D : %08lx\n", h); return 2; }
   timeBeginPeriod(1); double pas = 1 / ips, t0 = maintenant(), prochain = t0; int n = 0;
   while (maintenant() < t0 + duree) { MSG m; while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
     ID3D11Texture2D *b; IDXGISwapChain_GetBuffer(sc, 0, &IID_ID3D11Texture2D, (void **)&b); ID3D11RenderTargetView *v; ID3D11Device_CreateRenderTargetView(dev, (ID3D11Resource *)b, NULL, &v); float k[4] = { (n % 120) / 120.f, .1f, .3f, 1 }; ID3D11DeviceContext_ClearRenderTargetView(ctx, v, k); ID3D11RenderTargetView_Release(v); ID3D11Texture2D_Release(b);
