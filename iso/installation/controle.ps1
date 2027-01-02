@@ -7,7 +7,7 @@ if ($rang) {
   $e = @{}; $RECETTE.applis.retirer | ForEach-Object { $e[$_] = 1 }; $x = @(Get-AppxPackage -AllUsers | Where-Object { $e[$_.Name] } | ForEach-Object Name | Sort-Object -Unique); Noter (-not $x.Count) "applis à enlever encore là : $($x.Count) $($x -join ', ')"
   $x = @($RECETTE.services | Where-Object { $_.niveau -le $rang -and $_.demarrage -eq 4 } | Where-Object { (Get-Service $_.nom -ErrorAction SilentlyContinue).Status -eq 'Running' } | ForEach-Object nom); Noter (-not $x.Count) "services à couper encore en marche : $($x.Count) $($x -join ', ')"
 }
-if (Test-Path (Join-Path (Split-Path $PSScriptRoot) 'jeu\cyberos_jeu.exe')) { Noter ([bool](Get-Process cyberos_jeu -ErrorAction SilentlyContinue)) 'mode jeu en marche' }
+if (Test-Path (Join-Path (Split-Path $PSScriptRoot) 'jeu\cyberos_jeu.exe')) { Noter ([bool](Get-Process cyberos_jeu -ErrorAction SilentlyContinue)) 'mode jeu en marche'; Noter (Test-Path (Join-Path (Split-Path $PSScriptRoot) 'jeu\cyberos_lanceur.exe')) 'recherche de CyberOS en place' }
 $w = (& icacls.exe (Split-Path $PSScriptRoot)) -join ' '; if ($rang) { Noter ($w -notmatch '(Users|Utilisateurs)[^:]*:[^ ]*\((M|F|W)\)') 'dossier CyberOS protégé contre les modifications' }
 $p = Get-MpComputerStatus; Noter $p.RealTimeProtectionEnabled 'Defender protège en temps réel'
 Noter (@(Get-NetFirewallProfile | Where-Object { "$($_.Enabled)" -ne 'True' }).Count -eq 0) 'pare-feu actif partout'

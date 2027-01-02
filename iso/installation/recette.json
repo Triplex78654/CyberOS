@@ -91,7 +91,7 @@
   {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Task Scheduler\\Maintenance", "nom": "WakeUp", "type": "DWord", "valeur": 0, "niveau": 2, "pourquoi": "le PC en veille ne se réveille plus la nuit pour l’entretien"},
   {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "nom": "EnableCdp", "type": "DWord", "valeur": 0, "niveau": 3, "pourquoi": "liens avec le téléphone et les autres appareils, partage de proximité"},
   {"cle": "HKLM\\SYSTEM\\CurrentControlSet\\Control", "nom": "SvcHostSplitThresholdInKB", "type": "DWord", "valeur": 134217728, "niveau": 3, "pourquoi": "services regroupés : beaucoup moins de programmes ouverts"},
-  {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "DisableSearch", "type": "DWord", "valeur": 1, "niveau": 3, "pourquoi": "panneau de recherche de Windows en moins (la liste des applis du menu Démarrer reste)"}
+  {"cle": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "nom": "DisableSearch", "type": "DWord", "valeur": 1, "niveau": 3, "pourquoi": "panneau de recherche de Windows, remplacé par la recherche de CyberOS (Alt + Espace)"}
  ],
  "session": [
   {"cle": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "nom": "Enabled", "type": "DWord", "valeur": 0, "niveau": 1, "pourquoi": "collecte"},

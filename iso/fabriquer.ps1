@@ -24,6 +24,7 @@ function Ajouts([string]$vers) {
     if ($env:CYBEROS_JETABLE -ne 'oui') { throw 'Option réservée aux machines jetables des essais.' }
     $disque = [IO.File]::ReadAllText((Join-Path $ici 'essai/disque.xml')); $script:Compte = 'Joueur'; $session = '<AutoLogon><Username>Joueur</Username><Enabled>true</Enabled><LogonCount>99</LogonCount><Password><Value>Essai-2027</Value><PlainText>true</PlainText></Password></AutoLogon>'
     $d = Join-Path $vers '$OEM$/$1/CYBEROS/essai'; New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item (Join-Path $ici 'essai/*') $d -Recurse -Force; Copy-Item (Join-Path $ici 'outils/releve.exe') $d
+    if ($env:CYBEROS_RAPIDE -eq 'oui') { Set-Content (Join-Path $d 'rapide.txt') 'oui' -Encoding ascii }
     if ($env:CYBEROS_ESSAI) { Set-Content (Join-Path $d 'mode.txt') $env:CYBEROS_ESSAI -Encoding ascii; $q = Join-Path $vers '$OEM$/$1/CYBEROS/fabrique'; New-Item -ItemType Directory -Force $q | Out-Null; foreach ($n in 'a_cote.ps1', 'fabriquer.ps1', 'autounattend.xml', 'installation', 'essai', 'outils') { Copy-Item (Join-Path $ici $n) $q -Recurse -Force } }
   }
   if ($Compte -and -not $SansCompte) {

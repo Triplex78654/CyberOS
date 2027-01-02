@@ -37,10 +37,33 @@ static void cle(const wchar_t *s, wchar_t *d, int n) {
 static CHOSE *ajouter(const wchar_t *nom, const wchar_t *id, int sorte, int fois) {
   if (nTout == place) { place = place ? place * 2 : 256; tout = realloc(tout, place * sizeof *tout); } CHOSE *c = &tout[nTout++]; memset(c, 0, sizeof *c); wcsncpy(c->nom, nom, 127); wcsncpy(c->id, id, 399); cle(nom, c->cle, 128); c->sorte = sorte; c->fois = fois; return c;
 }
-static const wchar_t *FIXES[][2] = { { L"Réglages", L"ms-settings:" }, { L"Affichage", L"ms-settings:display" }, { L"Son", L"ms-settings:sound" }, { L"Bluetooth et appareils", L"ms-settings:bluetooth" }, { L"Réseau et internet", L"ms-settings:network" }, { L"Wi-Fi", L"ms-settings:network-wifi" },
-  { L"Windows Update", L"ms-settings:windowsupdate" }, { L"Désinstaller une appli", L"ms-settings:appsfeatures" }, { L"Applis au démarrage", L"ms-settings:startupapps" }, { L"Applis par défaut", L"ms-settings:defaultapps" }, { L"Stockage", L"ms-settings:storagesense" }, { L"Alimentation et veille", L"ms-settings:powersleep" },
-  { L"Carte graphique", L"ms-settings:display-advancedgraphics" }, { L"Mode Jeu de Windows", L"ms-settings:gaming-gamemode" }, { L"Sécurité Windows", L"windowsdefender:" }, { L"Personnalisation", L"ms-settings:personalization" }, { L"Souris", L"ms-settings:mousetouchpad" }, { L"Clavier et saisie", L"ms-settings:typing" },
-  { L"Date et heure", L"ms-settings:dateandtime" }, { L"Confidentialité", L"ms-settings:privacy" }, { L"Notifications", L"ms-settings:notifications" }, { L"À propos de ce PC", L"ms-settings:about" }, { L"Gestionnaire des tâches", L"taskmgr.exe" }, { L"Gestionnaire de périphériques", L"devmgmt.msc" }, { L"Panneau de configuration", L"control.exe" } };
+// Nom affiché, adresse, et mots qui le font trouver aussi
+static const wchar_t *FIXES[][3] = {
+  { L"Réglages", L"ms-settings:", L"parametres options" },
+  { L"Affichage", L"ms-settings:display", L"ecran resolution hdr frequence hz moniteur" },
+  { L"Son", L"ms-settings:sound", L"audio volume micro casque" },
+  { L"Bluetooth et appareils", L"ms-settings:bluetooth", L"manette souris clavier" },
+  { L"Réseau et internet", L"ms-settings:network", L"wifi ethernet vpn" },
+  { L"Wi-Fi", L"ms-settings:network-wifi", L"reseau" },
+  { L"Windows Update", L"ms-settings:windowsupdate", L"mises a jour maj" },
+  { L"Désinstaller une appli", L"ms-settings:appsfeatures", L"supprimer enlever programmes applications" },
+  { L"Applis au démarrage", L"ms-settings:startupapps", L"lancement demarrer" },
+  { L"Applis par défaut", L"ms-settings:defaultapps", L"navigateur ouvrir avec" },
+  { L"Stockage", L"ms-settings:storagesense", L"disque place nettoyer" },
+  { L"Alimentation et veille", L"ms-settings:powersleep", L"energie batterie" },
+  { L"Carte graphique", L"ms-settings:display-advancedgraphics", L"gpu hags vrr" },
+  { L"Mode Jeu de Windows", L"ms-settings:gaming-gamemode", L"game mode" },
+  { L"Sécurité Windows", L"windowsdefender:", L"defender antivirus virus" },
+  { L"Personnalisation", L"ms-settings:personalization", L"theme fond ecran couleurs" },
+  { L"Souris", L"ms-settings:mousetouchpad", L"sensibilite" },
+  { L"Clavier et saisie", L"ms-settings:typing", L"langue" },
+  { L"Date et heure", L"ms-settings:dateandtime", L"horloge fuseau" },
+  { L"Confidentialité", L"ms-settings:privacy", L"camera micro localisation" },
+  { L"Notifications", L"ms-settings:notifications", L"ne pas deranger" },
+  { L"À propos de ce PC", L"ms-settings:about", L"version nom processeur memoire ram" },
+  { L"Gestionnaire des tâches", L"taskmgr.exe", L"processus fermer" },
+  { L"Gestionnaire de périphériques", L"devmgmt.msc", L"pilotes drivers" },
+  { L"Panneau de configuration", L"control.exe", L"" } };
 static const wchar_t *ACTIONS[][2] = { { L"Verrouiller", L"verrouiller" }, { L"Mettre en veille", L"veille" }, { L"Redémarrer", L"redemarrer" }, { L"Éteindre", L"eteindre" } };
 
 // Les applis sont gardées dans un petit fichier : la fenêtre s'ouvre sans attendre, puis la vraie liste est relue derrière
@@ -154,7 +177,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE av, PWSTR ligne, int vue) {
   (void)av; (void)ligne; (void)vue; t0 = maintenant(); InitializeCriticalSection(&verrou); CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
   if (!GetEnvironmentVariableW(L"CYBEROS_DOSSIER", dossier, MAX_PATH)) { wchar_t *l = NULL; SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &l); swprintf(dossier, MAX_PATH, L"%ls\\CyberOS", l ? l : L"."); CoTaskMemFree(l); } CreateDirectoryW(dossier, NULL);
-  lireListe(); for (size_t i = 0; i < ARRAYSIZE(FIXES); i++) ajouter(FIXES[i][0], FIXES[i][1], REGLAGE, 0); for (size_t i = 0; i < ARRAYSIZE(ACTIONS); i++) ajouter(ACTIONS[i][0], ACTIONS[i][1], ACTION, 0);
+  lireListe(); for (size_t i = 0; i < ARRAYSIZE(FIXES); i++) { CHOSE *c = ajouter(FIXES[i][0], FIXES[i][1], REGLAGE, 0); wcsncat(c->cle, L" ", 1); wcsncat(c->cle, FIXES[i][2], 127 - wcslen(c->cle)); } for (size_t i = 0; i < ARRAYSIZE(ACTIONS); i++) ajouter(ACTIONS[i][0], ACTIONS[i][1], ACTION, 0);
   if (__argc > 3 && !wcscmp(__wargv[1], L"--liste")) { double a = maintenant(); int n = lireApplis(); double b = maintenant(); FILE *f = _wfopen(__wargv[3], L"a, ccs=UTF-8"); if (!f) return 1; wcsncpy(q, __wargv[2], 127); double c = maintenant(); chercher(); double e = maintenant();
     fwprintf(f, L"« %ls » : %d applis lues en %.0f ms, recherche en %.2f ms\n", q, n, (b - a) * 1000, (e - c) * 1000); for (int i = 0; i < nVus; i++) fwprintf(f, L"  %d. %ls (%ls)\n", i + 1, vus[i]->nom, vus[i]->sorte == APPLI ? vus[i]->id : L"-"); fclose(f); return 0; }
   if (__argc > 2 && !wcscmp(__wargv[1], L"--texte")) wcsncpy(q, __wargv[2], 127);

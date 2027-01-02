@@ -7,8 +7,11 @@ on:
       niveaux:
         description: Niveaux à essayer
         default: '["origine","cyberos","maximum"]'
+      rapide:
+        description: Essai rapide, une seule mesure courte (oui ou non)
+        default: 'non'
   push:
-    paths: ['iso/**', 'jeu/jeu.c', '.github/workflows/iso.yml']
+    paths: ['iso/**', '.github/workflows/iso.yml']
 permissions:
   contents: read
   statuses: write
@@ -39,13 +42,14 @@ jobs:
           for i in 1 2 3; do sudo timeout 240 apt-get $P install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf swtpm swtpm-tools genisoimage socat tesseract-ocr tesseract-ocr-fra imagemagick gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 >/dev/null && break; done
           ls /usr/share/OVMF; ls -la /dev/kvm; df -h . | tail -1; grep -m1 'model name' /proc/cpuinfo
       - name: Fabriquer le mode jeu et l'outil de mesure
-        run: ./jeu/construire.sh && cp jeu/cyberos_jeu.exe iso/installation/; cd iso/outils && x86_64-w64-mingw32-gcc -std=c11 -O2 -s -municode -o releve.exe releve.c -ladvapi32 -liphlpapi -lwinmm -lntdll -lpsapi && ls -la releve.exe
+        run: ./jeu/construire.sh && ./lanceur/construire.sh && cp jeu/cyberos_jeu.exe lanceur/cyberos_lanceur.exe iso/installation/; cd iso/outils && x86_64-w64-mingw32-gcc -std=c11 -O2 -s -municode -o releve.exe releve.c -ladvapi32 -liphlpapi -lwinmm -lntdll -lpsapi && ls -la releve.exe
       - name: Télécharger l'ISO officielle chez Microsoft
         run: ./iso/essai/iso_officielle.sh officielle.iso
       - name: Fabriquer l'ISO
         shell: pwsh
         env:
           CYBEROS_JETABLE: oui
+          CYBEROS_RAPIDE: ${{ inputs.rapide }}
         run: ./iso/fabriquer.ps1 -Preparer ajouts -Niveau ${{ matrix.niveau }} -MachineJetable
       - name: Écrire l'ISO
         run: find ajouts -type f | sort; ./iso/essai/graver.sh officielle.iso ajouts cyberos.iso; rm -f officielle.iso

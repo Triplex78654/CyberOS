@@ -73,7 +73,7 @@ poser(M + 'Policies\\Microsoft\\Windows\\Task Scheduler\\Maintenance', 'WakeUp',
 # --- maximum : ce qui se paie par une fonction en moins
 poser(M + 'Policies\\Microsoft\\Windows\\System', 'EnableCdp', 'DWord', 0, 3, 'liens avec le téléphone et les autres appareils, partage de proximité')
 poser('HKLM\\SYSTEM\\CurrentControlSet\\Control', 'SvcHostSplitThresholdInKB', 'DWord', 0x08000000, 3, 'services regroupés : beaucoup moins de programmes ouverts')
-poser(M + 'Policies\\Microsoft\\Windows\\Windows Search', 'DisableSearch', 'DWord', 1, 3, 'panneau de recherche de Windows en moins (la liste des applis du menu Démarrer reste)')
+poser(M + 'Policies\\Microsoft\\Windows\\Windows Search', 'DisableSearch', 'DWord', 1, 3, 'panneau de recherche de Windows, remplacé par la recherche de CyberOS (Alt + Espace)')
 
 GARDER = {
  'Microsoft.WindowsStore': 'Store', 'Microsoft.StorePurchaseApp': 'achats du Store', 'Microsoft.DesktopAppInstaller': 'winget', 'Microsoft.SecHealthUI': 'Sécurité Windows', 'Microsoft.GamingApp': 'appli Xbox et Game Pass', 'Microsoft.Xbox.TCUI': 'Xbox', 'Microsoft.XboxGamingOverlay': 'Game Bar',

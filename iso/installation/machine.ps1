@@ -31,7 +31,7 @@ foreach ($s in $RECETTE.services | Where-Object niveau -le $rang) {
 }
 # 5. Mode jeu : pendant une partie, les programmes de fond se font petits, puis tout revient (source : jeu/jeu.c)
 $x = Join-Path $PSScriptRoot 'cyberos_jeu.exe'; $racine = Split-Path $PSScriptRoot
-if (Test-Path $x) { $d = Join-Path $racine 'jeu'; New-Item -ItemType Directory -Force $d | Out-Null; Move-Item $x $d -Force; Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 'CyberOS mode jeu' "`"$d\cyberos_jeu.exe`""; Dire 'mode jeu : en place, lancé à chaque ouverture de session' }
+if (Test-Path $x) { $d = Join-Path $racine 'jeu'; New-Item -ItemType Directory -Force $d | Out-Null; Move-Item $x $d -Force; $y = Join-Path $PSScriptRoot 'cyberos_lanceur.exe'; if (Test-Path $y) { Move-Item $y $d -Force; Dire 'recherche de CyberOS : en place, Alt + Espace' }; Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 'CyberOS mode jeu' "`"$d\cyberos_jeu.exe`""; Dire 'mode jeu : en place, lancé à chaque ouverture de session' }
 # 6. Ce dossier contient des scripts lancés avec tous les droits : seuls les administrateurs peuvent le modifier
 & icacls.exe $racine /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null; Dire "dossier CyberOS protégé : code $LASTEXITCODE"
 Dire 'passe machine finie'
