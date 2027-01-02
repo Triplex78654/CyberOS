@@ -32,6 +32,7 @@ typedef struct { wchar_t nom[64], exe[1024], cmd[4096], dossier[MAX_PATH]; int c
 
 static LISTE ralentir, fermer, jeux, pasUnJeu;
 static int veutAlim = 1, veutMemoire = 1, veutCoins = 1, bavard;
+static UINT toucheMod = MOD_ALT, toucheCle = VK_SPACE; static wchar_t lanceur[MAX_PATH];   // la recherche de CyberOS, ouverte par une touche, sauf pendant une partie
 static ULONG coins[32]; static int nCoins, nCoeursCoins, nCoeurs;   // les quelques cœurs laissés aux programmes calmés
 static RALENTI lents[MAXP]; static int nLents;
 static FERME fermes[16]; static int nFermes;
@@ -50,7 +51,7 @@ L"[fermer]     # fermés au début de la partie, relancés à la fin. Enlève le
 L"# llama-server.exe\r\n# ollama.exe\r\n\r\n"
 L"[jeux]       # à prendre pour un jeu, en plus de ceux que CyberOS reconnaît tout seul\r\n\r\n"
 L"[pas-un-jeu]\r\nwallpaper32.exe\r\nwallpaper64.exe\r\nUnrealCEFSubProcess.exe\r\nCrashReportClient.exe\r\n\r\n"
-L"[reglages]\r\nalimentation=oui   # Performances élevées pendant la partie, puis le réglage d'avant\r\nmemoire=oui        # rend de la mémoire au jeu s'il en reste moins d'un quart\r\ncoeurs=oui         # range les programmes calmés sur un quart des cœurs, les moins rapides ; le jeu garde le droit d'aller partout\r\nbavard=non         # oui : note dans le journal chaque programme qui passe au premier plan\r\n";
+L"[reglages]\r\nalimentation=oui   # Performances élevées pendant la partie, puis le réglage d'avant\r\nmemoire=oui        # rend de la mémoire au jeu s'il en reste moins d'un quart\r\ncoeurs=oui         # range les programmes calmés sur un quart des cœurs, les moins rapides ; le jeu garde le droit d'aller partout\r\nrecherche=alt+espace   # ouvre la recherche de CyberOS. « non » pour la couper. Exemples : ctrl+alt+espace, ctrl+alt+r\r\nbavard=non         # oui : note dans le journal chaque programme qui passe au premier plan\r\n";
 
 // Jamais touchés, même s'ils sont écrits dans la liste : Windows, le son, l'affichage, la protection et les anti-triche
 static const wchar_t *JAMAIS[] = { L"system", L"registry", L"smss.exe", L"csrss.exe", L"wininit.exe", L"winlogon.exe", L"services.exe", L"lsass.exe", L"svchost.exe", L"dwm.exe", L"explorer.exe", L"audiodg.exe", L"fontdrvhost.exe", L"ctfmon.exe",
@@ -80,7 +81,8 @@ static void lireReglages(void) {
   for (wchar_t *x = wcstok_s(w, L"\r\n", &ctx); x; x = wcstok_s(NULL, L"\r\n", &ctx)) {
     wchar_t *d = wcschr(x, L'#'); if (d) *d = 0; StrTrimW(x, L" \t"); if (!*x) continue;
     if (*x == L'[') { reg = !_wcsnicmp(x, L"[reglages]", 10); l = !_wcsnicmp(x, L"[ralentir]", 10) ? &ralentir : !_wcsnicmp(x, L"[fermer]", 8) ? &fermer : !_wcsnicmp(x, L"[jeux]", 6) ? &jeux : !_wcsnicmp(x, L"[pas-un-jeu]", 12) ? &pasUnJeu : NULL; continue; }
-    if (reg) { int oui = StrStrIW(x, L"=oui") || StrStrIW(x, L"= oui"); if (!_wcsnicmp(x, L"alimentation", 12)) veutAlim = oui; else if (!_wcsnicmp(x, L"memoire", 7)) veutMemoire = oui; else if (!_wcsnicmp(x, L"coeurs", 6)) veutCoins = oui; else if (!_wcsnicmp(x, L"bavard", 6)) bavard = oui; }
+    if (reg) { int oui = StrStrIW(x, L"=oui") || StrStrIW(x, L"= oui"); if (!_wcsnicmp(x, L"alimentation", 12)) veutAlim = oui; else if (!_wcsnicmp(x, L"memoire", 7)) veutMemoire = oui; else if (!_wcsnicmp(x, L"coeurs", 6)) veutCoins = oui; else if (!_wcsnicmp(x, L"bavard", 6)) bavard = oui;
+      else if (!_wcsnicmp(x, L"recherche", 9)) { wchar_t *v = wcsrchr(x, L'+'); v = v ? v + 1 : wcschr(x, L'=') + 1; while (v && *v == L' ') v++; toucheMod = (StrStrIW(x, L"alt") ? MOD_ALT : 0) | (StrStrIW(x, L"ctrl") ? MOD_CONTROL : 0) | (StrStrIW(x, L"maj") ? MOD_SHIFT : 0); toucheCle = !toucheMod || !v ? 0 : !_wcsnicmp(v, L"espace", 6) ? VK_SPACE : (UINT)towupper(*v); } }
     else if (l && l->n < 128) { wcsncpy(l->l[l->n].n, x, 63); l->l[l->n++].n[63] = 0; }
   }
 }
@@ -210,6 +212,15 @@ static void finPartie(int arretDeWindows) {
   SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
 }
 static ULONGLONG tPremier;
+// Pendant une partie, la touche est rendue au jeu
+static void touche(int active) {
+  UnregisterHotKey(fen, 1); if (!active || !toucheCle || !lanceur[0]) return;
+  if (!RegisterHotKey(fen, 1, toucheMod | MOD_NOREPEAT, toucheCle)) { static int dit; int ok = RegisterHotKey(fen, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_SPACE) != 0; if (!dit++) journal(L"la touche de la recherche est déjà prise par un autre programme%ls", ok ? L" : c'est Ctrl + Alt + Espace" : L" : choisis-en une autre dans jeu.txt"); }
+}
+static void ouvrirRecherche(void) {
+  STARTUPINFOW s = { .cb = sizeof s }; PROCESS_INFORMATION p; wchar_t c[MAX_PATH + 4]; swprintf(c, MAX_PATH + 4, L"\"%ls\"", lanceur);
+  if (CreateProcessW(lanceur, c, NULL, NULL, FALSE, 0, NULL, NULL, &s, &p)) { AllowSetForegroundWindow(p.dwProcessId); CloseHandle(p.hThread); CloseHandle(p.hProcess); }
+}
 static void regarder(HWND w) {
   DWORD pid = 0; GetWindowThreadProcessId(w, &pid); if (!pid || pid == GetCurrentProcessId()) return;
   static DWORD dernier; if (bavard && pid != dernier) { dernier = pid; wchar_t c[1024] = L"?"; chemin(pid, c, 1024, NULL, NULL); journal(L"  au premier plan : %ls (%lu)", PathFindFileNameW(c), pid); }
@@ -219,11 +230,12 @@ static void regarder(HWND w) {
     int d = pid == jeuPid || (IsWindowVisible(jeuFen) && !IsIconic(jeuFen)); wchar_t c[1024] = L"", n[64] = L""; if (d && pid != jeuPid && chemin(pid, c, 1024, NULL, NULL)) wcsncpy(n, PathFindFileNameW(c), 63);
     if (d == devant && !_wcsicmp(n, libre)) return;
     devant = d; wcscpy(libre, n); if (!d) remettreLents(NULL); else { if (libre[0]) remettreLents(libre); calmer(); } noterReste(); return; }
-  wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (chemin(pid, c, 1024, &cr, &t) && cr && estUnJeu(c)) { tPremier = t; jeuFen = w; debutPartie(pid, cr, c, 0); }
+  wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (chemin(pid, c, 1024, &cr, &t) && cr && estUnJeu(c)) { tPremier = t; jeuFen = w; debutPartie(pid, cr, c, 0); if (jeuPid) touche(0); }
 }
 static void CALLBACK devantChange(HWINEVENTHOOK a, DWORD ev, HWND w, LONG o, LONG k, DWORD f, DWORD t) { (void)a; (void)ev; (void)k; (void)f; (void)t; if (o == OBJID_WINDOW && w) regarder(w); }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
-  if (m == WM_TIMER) { wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (!chemin(jeuPid, c, 1024, &cr, &t) || cr != jeuCree) { finPartie(0); HWND f = GetForegroundWindow(); if (f) regarder(f); } else { tJeu = t - tPremier; HWND f = GetForegroundWindow(); if (f) regarder(f); static int tour; if (devant && ++tour % 3 == 0 && calmer()) noterReste(); } return 0; }   // programmes ouverts depuis : cherchés toutes les 15 s
+  if (m == WM_TIMER) { wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (!chemin(jeuPid, c, 1024, &cr, &t) || cr != jeuCree) { finPartie(0); touche(1); HWND f = GetForegroundWindow(); if (f) regarder(f); } else { tJeu = t - tPremier; HWND f = GetForegroundWindow(); if (f) regarder(f); static int tour; if (devant && ++tour % 3 == 0 && calmer()) noterReste(); } return 0; }   // programmes ouverts depuis : cherchés toutes les 15 s
+  if (m == WM_HOTKEY) { ouvrirRecherche(); return 0; }
   if (m == WM_ENDSESSION && !a) return 0;
   if (m == WM_CLOSE || m == WM_ENDSESSION) { if (jeuPid) finPartie(m == WM_ENDSESSION); DestroyWindow(w); return 0; }
   if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
@@ -239,6 +251,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE av, PWSTR ligne, int vue) {
   WNDCLASSW c = { .lpfnWndProc = proc, .hInstance = inst, .lpszClassName = CLASSE }; RegisterClassW(&c); fen = CreateWindowExW(WS_EX_TOOLWINDOW, CLASSE, L"CyberOS, mode jeu", WS_POPUP, 0, 0, 0, 0, NULL, NULL, inst, NULL); if (!fen) return 2;
   PROCESS_POWER_THROTTLING_STATE s = { 1, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_EXECUTION_SPEED }; SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &s, sizeof s);
   HWINEVENTHOOK h = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, devantChange, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); if (!h) return 3;
+  // La recherche est rangée à côté de ce programme
+  GetModuleFileNameW(NULL, lanceur, MAX_PATH); PathRemoveFileSpecW(lanceur); PathAppendW(lanceur, L"cyberos_lanceur.exe"); if (!PathFileExistsW(lanceur)) lanceur[0] = 0; touche(1);
   HWND f = GetForegroundWindow(); if (f) regarder(f); SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
   MSG m; while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
   UnhookWinEvent(h); return 0;

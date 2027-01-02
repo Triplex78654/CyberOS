@@ -1,0 +1,42 @@
+# Essaie la recherche de CyberOS, et la touche qui l'ouvre, sur des Windows jetables prêtés par GitHub.
+name: Recherche
+on:
+  workflow_dispatch:
+  push:
+    paths: ['lanceur/**', '.github/workflows/lanceur.yml']
+permissions:
+  contents: read
+concurrency:
+  group: lanceur-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - run: for i in 1 2 3; do sudo timeout 90 apt-get update -qq && break; done; sudo timeout 240 apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 >/dev/null
+      - run: |
+          ./jeu/construire.sh; ./lanceur/construire.sh; mkdir fabrique; cp jeu/cyberos_jeu.exe lanceur/cyberos_lanceur.exe fabrique/
+          x86_64-w64-mingw32-gcc -std=c11 -O2 -s -municode -mwindows -o fabrique/fauxjeu.exe jeu/essais/fauxjeu.c -lwinmm -lgdi32; ls -la fabrique
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recherche
+          path: fabrique/
+  essai:
+    name: Recherche sur ${{ matrix.windows }}
+    needs: fabriquer
+    runs-on: ${{ matrix.windows }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-11-arm, windows-2025]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: recherche
+          path: fabrique
+      - shell: pwsh
+        run: ./lanceur/essais/lanceur.ps1 -Fabrique fabrique -Sortie resultats
