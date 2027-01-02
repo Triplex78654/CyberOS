@@ -43,14 +43,14 @@ Double-clique sur `iso/CyberOS.cmd` : un menu s'ouvre.
 
 | Au repos | Windows d'origine | CyberOS | CyberOS maximum |
 |---|---|---|---|
-| Programmes ouverts | 120 | 102 | 68 |
-| Services | 80 | 72 | 70 |
-| Mémoire réservée | 1 718 Mo | 1 318 Mo | 1 012 Mo |
-| Mémoire occupée | 2 033 Mo | 1 650 Mo | 1 284 Mo |
-| Données envoyées en 5 minutes | 44 Ko | 4 Ko | 2 Ko |
-| Place sur le disque | 22,5 Go | 18,2 Go | 17,5 Go |
+| Programmes ouverts | 120 | 101 | 68 |
+| Services | 80 | 72 | 69 |
+| Mémoire réservée | 1 717 Mo | 1 306 Mo | 1 012 Mo |
+| Mémoire occupée | 2 029 Mo | 1 639 Mo | 1 286 Mo |
+| Données envoyées en 5 minutes | 30 Ko | 3 Ko | 4 Ko |
+| Place sur le disque | 22,0 Go | 17,9 Go | 17,5 Go |
 
-Mesuré le 2 janvier 2027 dans des machines virtuelles (4 cœurs, 8 Go), avec la version d'évaluation de Windows 11 Entreprise 26H2 : sept minutes de calme, puis cinq minutes de mesure.
+Mesuré le 2 janvier 2027 dans des machines virtuelles (4 cœurs, 8 Go), avec la version d'évaluation de Windows 11 Entreprise 26H2 : sept minutes de calme, puis cinq minutes de mesure. Deux installations de chaque version, trois ou quatre mesures, moyenne.
 
 - **Plus calme et plus vite prêt.** Entre l'origine et « maximum », sur deux machines de même vitesse, le démarrage passe de 26 à 20 secondes, et le travail de fond de 31 à 18 secondes de processeur en cinq minutes.
 - **Ce n'est pas un gain d'images par seconde.** Un Windows nettoyé ne rend pas un jeu plus rapide à lui seul : [LTT Labs](https://www.lttlabs.com/articles/2026/11/25/fix-windows-or-switch-to-linux) n'a pas trouvé d'écart net. Ce qui compte, c'est ce qui tourne pendant la partie, d'où le mode jeu.

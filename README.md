@@ -43,14 +43,14 @@ Double-click `iso/CyberOS.cmd`: a menu opens (in French for now).
 
 | At rest | Original Windows | CyberOS | CyberOS maximum |
 |---|---|---|---|
-| Programs running | 120 | 102 | 68 |
-| Services | 80 | 72 | 70 |
-| Memory reserved | 1,718 MB | 1,318 MB | 1,012 MB |
-| Memory in use | 2,033 MB | 1,650 MB | 1,284 MB |
-| Data sent in 5 minutes | 44 KB | 4 KB | 2 KB |
-| Disk space | 22.5 GB | 18.2 GB | 17.5 GB |
+| Programs running | 120 | 101 | 68 |
+| Services | 80 | 72 | 69 |
+| Memory reserved | 1,717 MB | 1,306 MB | 1,012 MB |
+| Memory in use | 2,029 MB | 1,639 MB | 1,286 MB |
+| Data sent in 5 minutes | 30 KB | 3 KB | 4 KB |
+| Disk space | 22.0 GB | 17.9 GB | 17.5 GB |
 
-Measured on 2 January 2027 in virtual machines (4 cores, 8 GB), with the evaluation version of Windows 11 Enterprise 26H2: seven quiet minutes, then five minutes of measurement.
+Measured on 2 January 2027 in virtual machines (4 cores, 8 GB), with the evaluation version of Windows 11 Enterprise 26H2: seven quiet minutes, then five minutes of measurement. Two installations of each version, three or four measurements, averaged.
 
 - **Quieter, and ready sooner.** Between the original and "maximum", on two machines of the same speed, startup goes from 26 to 20 seconds, and background work from 31 to 18 seconds of processor time in five minutes.
 - **This is not an FPS gain.** A cleaned Windows does not make a game faster by itself: [LTT Labs](https://www.lttlabs.com/articles/2026/11/25/fix-windows-or-switch-to-linux) found no clear difference. What matters is what runs during the game, hence game mode.
