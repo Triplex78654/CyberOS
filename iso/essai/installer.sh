@@ -16,12 +16,15 @@ voir() { rm -f "$d/e.ppm"; mon "screendump $d/e.ppm"; sleep 1; [ -f "$d/e.ppm" ]
 # où en est l'essai, lisible pendant qu'il tourne (état du commit sur GitHub)
 etat() { [ -n "${GITHUB_SHA:-}" ] && [ -n "${GH_TOKEN:-}" ] && curl -fsS -m 20 -X POST -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -d "$(python3 -c 'import json,sys; print(json.dumps(dict(state=sys.argv[1],context="ISO "+sys.argv[2],description=sys.argv[3][:138])))' "$1" "$nom" "$2")" >/dev/null 2>&1 || true; }
 for i in $(seq 1 20); do sleep 2; mon 'sendkey spc'; done   # « appuyez sur une touche pour démarrer depuis le CD »
-vu=0; debut=$(date +%s); limite=${LIMITE:-110}
+vu=0; debut=$(date +%s); limite=${LIMITE:-130}
 while kill -0 "$(cat "$d/pid")" 2>/dev/null; do
   sleep 10; n=$(wc -l < "$serie"); [ "$n" -gt "$vu" ] && { sed -n "$((vu+1)),${n}p" "$serie" | tr -d '\r'; vu=$n; }
   m=$(( ($(date +%s) - debut) / 60 )); s=$(( ($(date +%s) - debut) % 180 ))
-  [ "$s" -lt 10 ] && { if [ "$vu" = 0 ]; then e=$(voir); echo "--- $m min, à l'écran : $e"; else e=$(tail -1 "$serie" | tr -d '\r'); fi; etat pending "$m min : $e"; }
-  [ "$vu" = 0 ] && [ "$m" -ge 45 ] && { echo "AUCUN SIGNE DE WINDOWS APRÈS $m MIN : $(voir)"; break; }
+  # le micrologiciel annonce chaque démarrage : vingt d'affilée sans une seule de nos lignes, c'est une boucle
+  [ "$(grep -c 'starting Boot.*Windows Boot Manager' "$serie")" -gt 20 ] && ! grep -q '^===' "$serie" && { echo "BOUCLE DE DÉMARRAGE après $m min : $(voir)"; kill "$(cat "$d/pid")"; etat failure "boucle de démarrage"; exit 3; }
+  signe=$(grep -c '^===' "$serie")   # le micrologiciel écrit aussi sur le port série : seules nos lignes comptent
+  [ "$s" -lt 10 ] && { if [ "$signe" = 0 ]; then e=$(voir); echo "--- $m min, à l'écran : $e"; else e=$(tail -1 "$serie" | tr -d '\r'); fi; etat pending "$m min : $e"; }
+  [ "$signe" = 0 ] && [ "$m" -ge 45 ] && { echo "AUCUN SIGNE DE WINDOWS APRÈS $m MIN : $(voir)"; break; }
   [ "$m" -ge "$limite" ] && { echo "TROP LONG, arrêt après $m min : $(voir)"; break; }
 done
 kill "$(cat "$d/pid")" 2>/dev/null; du -h "$d/disque.qcow2" | cut -f1

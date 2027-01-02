@@ -15,14 +15,16 @@ if ($Installer) {
   $a = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $ici\etapes.ps1"
   Register-ScheduledTask 'CYBEROS essai' -Action $a -Trigger (New-ScheduledTaskTrigger -AtStartup) -User SYSTEM -RunLevel Highest -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries) -Force | Out-Null
   $o = Get-CimInstance Win32_OperatingSystem; $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-  Serie (@("=== ${niveau} : $($o.Caption) $($v.DisplayVersion) $($v.CurrentBuild).$($v.UBR), $([math]::Round($o.TotalVisibleMemorySize / 1MB, 1)) Go, $env:NUMBER_OF_PROCESSORS cœurs") + @(Get-Content $JOURNAL -Encoding UTF8 -ErrorAction SilentlyContinue))
+  Serie (@("=== ${niveau} : $($o.Caption) $($v.DisplayVersion) $($v.CurrentBuild).$($v.UBR), $env:NUMBER_OF_PROCESSORS cœurs") + @(Get-Content $JOURNAL -Encoding UTF8 -ErrorAction SilentlyContinue))
   Set-Content "$ici\etape.txt" 1; Start-Sleep 480; Suivante 1
 }
 switch ($etape) {
-  { $_ -in 1, 2 } {
+  { $_ -in 1, 2, 3 } {
     # La mesure est faite par un programme de 28 Ko : PowerShell est fermé pendant ce temps et ne compte pas
-    $s = if ($etape -eq 1) { 2 } else { 4 }; Set-Content "$ici\etape.txt" $s
-    Set-Content "$ici\mesure.cmd" "@echo off`r`n`"$ici\releve.exe`" $niveau-$etape 420 300 `"$ici\releve.txt`" serie`r`nshutdown /r /t 5" -Encoding ascii
+    $s = $etape + 1; Set-Content "$ici\etape.txt" $s
+    # En plus, au niveau maximum : le même Windows sans son bureau (explorateur, menu Démarrer), pour savoir ce que rapporterait un bureau écrit par nous
+    $sans = if ($niveau -eq 'maximum' -and $etape -eq 3) { "reg add `"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`" /v AutoRestartShell /t REG_DWORD /d 0 /f`r`ntaskkill /f /im explorer.exe`r`ntaskkill /f /im StartMenuExperienceHost.exe`r`ntaskkill /f /im ShellHost.exe`r`ntaskkill /f /im SearchHost.exe`r`ntaskkill /f /im TextInputHost.exe`r`n`"$ici\releve.exe`" $niveau-sans-bureau 90 120 `"$ici\releve.txt`" serie`r`nreg add `"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`" /v AutoRestartShell /t REG_DWORD /d 1 /f`r`n" }
+    Set-Content "$ici\mesure.cmd" "@echo off`r`n`"$ici\releve.exe`" $niveau-$etape 420 300 `"$ici\releve.txt`" serie`r`n${sans}shutdown /r /t 5" -Encoding ascii
     Start-Process cmd.exe -ArgumentList '/c', "`"$ici\mesure.cmd`"" -WindowStyle Hidden; exit }
   4 {
     Start-Sleep 120; $b = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object { $x = [xml]$_.ToXml(); [math]::Round($x.Event.EventData.Data.Where({ $_.Name -eq 'BootTime' })[0].'#text' / 1000, 1) })

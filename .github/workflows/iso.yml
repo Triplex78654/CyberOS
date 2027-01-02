@@ -15,7 +15,7 @@ jobs:
   installation:
     name: Installation ${{ matrix.niveau }}
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       matrix:
@@ -48,7 +48,9 @@ jobs:
       - name: Installer et mesurer
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./iso/essai/installer.sh cyberos.iso ${{ matrix.niveau }}
+        run: |
+          ./iso/essai/installer.sh cyberos.iso ${{ matrix.niveau }} && exit 0; r=$?; [ $r = 3 ] || exit $r
+          echo 'nouvel essai sur une machine virtuelle neuve'; rm -rf vm_${{ matrix.niveau }}; ./iso/essai/installer.sh cyberos.iso ${{ matrix.niveau }}
       - name: Garder les mesures
         if: always()
         uses: actions/upload-artifact@v7

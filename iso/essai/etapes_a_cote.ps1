@@ -16,5 +16,5 @@ if ($Installer) {
 # Retour sur le Windows d'origine, au démarrage
 Start-Sleep 60; Serie "=== Retour sur le Windows d'origine ; fichier : $([math]::Round((Get-Item C:\CyberOS\CyberOS.vhdx).Length / 1GB, 1)) Go"
 $s = try { & "$racine\fabrique\a_cote.ps1" -Enlever *>&1 | ForEach-Object { "$_" } } catch { "ÉCHEC : $($_.Exception.Message)" }; Serie @($s)
-$net = { param($x) ($x -replace '\s+', ' ').Trim() }; $b = (& $net (Get-Content "$ici\bcd_avant.txt" -Raw -Encoding UTF8)) -eq (& $net (Demarrage)); Serie "$(if ($b) { '  ok   ' } else { '  RATÉ ' })démarrage identique à celui d'avant"; if (-not $b) { Serie @((Demarrage) -split "`n") }
+$net = { param($x) ($x -replace '\s+', ' ').Trim() }; $b = (& $net (Get-Content "$ici\bcd_avant.txt" -Raw -Encoding UTF8)) -eq (& $net (Demarrage)); Serie "$(if ($b) { '  ok   ' } else { '  RATÉ ' })démarrage identique à celui d'avant"; if (-not $b) { Serie (@('--- avant') + @((Get-Content "$ici\bcd_avant.txt" -Encoding UTF8)) + @('--- après') + @((Demarrage) -split "`n")) }
 Serie "$(if (-not (Test-Path C:\CyberOS\CyberOS.vhdx)) { '  ok   ' } else { '  RATÉ ' })fichier effacé"; Serie 'FIN'; Start-Sleep 3; & shutdown.exe /s /t 3

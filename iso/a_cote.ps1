@@ -11,15 +11,18 @@
 $ErrorActionPreference = 'Stop'; $ici = $PSScriptRoot; $fichier = Join-Path $Dossier 'CyberOS.vhdx'; $memo = Join-Path $Dossier 'avant.json'; $HIBER = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 function Lancer($exe, [string[]]$a) { $s = & $exe @a 2>&1 | ForEach-Object { "$_" }; if ($LASTEXITCODE) { throw "$exe $($a -join ' ') : code $LASTEXITCODE`n$($s -join "`n")" }; $s }
-function Entree($quoi) { [regex]::Match((Lancer bcdedit.exe @('/enum', $quoi, '/v')) -join "`n", '\{[0-9a-f-]{36}\}').Value }
-function Par-Defaut { [regex]::Match((Lancer bcdedit.exe @('/enum', '{bootmgr}', '/v')) -join "`n", '(?m)^default\s+(\{[0-9a-f-]{36}\})').Groups[1].Value }
-function Delai { [int][regex]::Match((Lancer bcdedit.exe @('/enum', '{bootmgr}', '/v')) -join "`n", '(?m)^timeout\s+(\d+)').Groups[1].Value }
+function Champ($qui, $nom) { [regex]::Match((Lancer bcdedit.exe @('/enum', $qui, '/v')) -join "`n", "(?m)^$nom\s+(\{[0-9a-f-]{36}\}|\d+)").Groups[1].Value }
+# Remet le démarrage exactement comme noté avant : par défaut, délai, reprise, et plus aucune trace de l'entrée ajoutée
+function Remettre($m) {
+  & bcdedit.exe /default $m.defaut | Out-Null; & bcdedit.exe /timeout $m.delai | Out-Null; if ($m.reprise) { & bcdedit.exe /set '{bootmgr}' resumeobject $m.reprise | Out-Null }
+  if ($m.entree) { $x = try { Champ $m.entree 'resumeobject' } catch { $null }; & bcdedit.exe /delete $m.entree /cleanup | Out-Null; if ($x -and $x -ne $m.reprise) { & bcdedit.exe /delete $x /f 2>$null | Out-Null } }
+  if ($null -ne $m.demarrageRapide) { Set-ItemProperty $HIBER HiberbootEnabled ([int]$m.demarrageRapide) -Type DWord }
+}
 
 if ($Enlever) {
   if (-not $admin) { throw 'Ouvre PowerShell en administrateur.' }; if (-not (Test-Path $memo)) { throw "Rien à enlever : $memo n'existe pas." }
   $m = Get-Content $memo -Raw -Encoding UTF8 | ConvertFrom-Json; if ($env:SystemDrive -ne $m.lecteur -or -not (Test-Path $fichier)) { throw 'Démarre d''abord sur ton Windows habituel.' }
-  Lancer bcdedit.exe @('/default', $m.defaut) | Out-Null; Lancer bcdedit.exe @('/timeout', "$($m.delai)") | Out-Null; if ($m.entree) { & bcdedit.exe /delete $m.entree /cleanup | Out-Null }
-  if ($null -ne $m.demarrageRapide) { Set-ItemProperty $HIBER HiberbootEnabled ([int]$m.demarrageRapide) -Type DWord }
+  Remettre $m
   Dismount-DiskImage $fichier -ErrorAction SilentlyContinue | Out-Null; Remove-Item $fichier -Force; Remove-Item $memo -Force; Write-Host 'CyberOS est enlevé. Ton démarrage est comme avant.'; return
 }
 
@@ -35,8 +38,8 @@ if (-not $Faire) { Write-Host "`nRien n'a été changé. Ajoute -Faire pour le f
 if (-not $admin) { throw 'Ouvre PowerShell en administrateur.' }; if (-not $Compte) { $Compte = Read-Host 'Nom de ton compte sur CyberOS' }
 
 # 2. État d'avant, noté avant le moindre changement
-New-Item -ItemType Directory -Force $Dossier | Out-Null; $avant = [ordered]@{ date = (Get-Date -Format s); lecteur = $env:SystemDrive; defaut = Par-Defaut; delai = Delai; demarrageRapide = (Get-ItemProperty $HIBER -ErrorAction SilentlyContinue).HiberbootEnabled; entree = $null }
-if (-not $avant.defaut) { throw 'Impossible de lire le démarrage actuel : arrêt avant tout changement.' }; $avant | ConvertTo-Json | Set-Content $memo -Encoding UTF8
+New-Item -ItemType Directory -Force $Dossier | Out-Null; $avant = [ordered]@{ date = (Get-Date -Format s); lecteur = $env:SystemDrive; defaut = (Champ '{bootmgr}' 'default'); delai = [int](Champ '{bootmgr}' 'timeout'); reprise = (Champ '{bootmgr}' 'resumeobject'); demarrageRapide = (Get-ItemProperty $HIBER -ErrorAction SilentlyContinue).HiberbootEnabled; entree = $null }
+if (-not $avant.defaut) { throw 'Impossible de lire le démarrage actuel : arrêt avant tout changement.' }; $avant | ConvertTo-Json | Set-Content $memo -Encoding UTF8; & bcdedit.exe /export (Join-Path $Dossier 'demarrage_avant.bcd') | Out-Null   # copie de secours du démarrage
 $monte = $false; $iso2 = $null
 try {
   # 3. Le fichier, puis Windows et CyberOS dedans
@@ -52,10 +55,10 @@ try {
   # Le fichier garde sa vraie taille au démarrage au lieu de gonfler au maximum
   Lancer reg.exe @('load', 'HKLM\CYBEROS_SYS', "${l}:\Windows\System32\config\SYSTEM") | Out-Null; try { Lancer reg.exe @('add', 'HKLM\CYBEROS_SYS\ControlSet001\Services\FsDepends\Parameters', '/v', 'VirtualDiskExpandOnMount', '/t', 'REG_DWORD', '/d', '4', '/f') | Out-Null } finally { [gc]::Collect(); Start-Sleep 1; Lancer reg.exe @('unload', 'HKLM\CYBEROS_SYS') | Out-Null }
   # 4. Le choix au démarrage. CyberOS passe devant le temps de finir son installation (deux redémarrages), puis rend la place lui-même (session.ps1)
-  Write-Host '4. Choix au démarrage'; Lancer bcdboot.exe @("${l}:\Windows", '/l', $langue) | Out-Null; $e = Par-Defaut; if ($e -eq $avant.defaut) { throw 'le nouveau choix de démarrage n''a pas été créé' }; $avant.entree = $e; $avant | ConvertTo-Json | Set-Content $memo -Encoding UTF8
+  Write-Host '4. Choix au démarrage'; Lancer bcdboot.exe @("${l}:\Windows", '/l', $langue) | Out-Null; $e = Champ '{bootmgr}' 'default'; if ($e -eq $avant.defaut) { throw 'le nouveau choix de démarrage n''a pas été créé' }; $avant.entree = $e; $avant | ConvertTo-Json | Set-Content $memo -Encoding UTF8
   Lancer bcdedit.exe @('/set', $e, 'description', 'CyberOS') | Out-Null; Lancer bcdedit.exe @('/timeout', '8') | Out-Null; if (Test-Path $HIBER) { Set-ItemProperty $HIBER HiberbootEnabled 0 -Type DWord }
   Write-Host "`nPrêt. Redémarre : CyberOS finit de s'installer tout seul. Ensuite, un choix s'affiche 8 secondes à chaque démarrage, et ton Windows habituel part si tu ne touches à rien."
 } catch {
-  Write-Host "Échec : $($_.Exception.Message)`nJe remets tout comme avant." -ForegroundColor Yellow; & bcdedit.exe /default $avant.defaut | Out-Null; & bcdedit.exe /timeout $avant.delai | Out-Null; $e = (Get-Content $memo -Raw | ConvertFrom-Json).entree; if ($e) { & bcdedit.exe /delete $e /cleanup | Out-Null }
+  Write-Host "Échec : $($_.Exception.Message)`nJe remets tout comme avant." -ForegroundColor Yellow; Remettre (Get-Content $memo -Raw -Encoding UTF8 | ConvertFrom-Json)
   if ($monte) { Dismount-DiskImage $fichier -ErrorAction SilentlyContinue | Out-Null; Remove-Item $fichier -Force -ErrorAction SilentlyContinue }; Remove-Item $memo -Force -ErrorAction SilentlyContinue; throw
 } finally { if ($iso2) { Dismount-DiskImage $Iso | Out-Null }; if ($monte -and (Test-Path $fichier)) { Dismount-DiskImage $fichier -ErrorAction SilentlyContinue | Out-Null } }
