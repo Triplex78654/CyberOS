@@ -1,0 +1,34 @@
+# Fabrique l'ISO comme sur un vrai PC : Windows, sans outil ajouté, avec fabriquer.ps1. Puis compare chaque fichier avec l'ISO officielle.
+name: ISO sous Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/fabriquer.ps1', 'iso/autounattend.xml', 'iso/essai/verifier_iso.ps1', '.github/workflows/iso-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: iso-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fabriquer:
+    name: Fabriquer sous Windows
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Place et virtualisation
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name) : $([math]::Round($_.Free / 1GB)) Go libres" }
+          "hyperviseur présent : $((Get-CimInstance Win32_ComputerSystem).HypervisorPresent), virtualisation visible : $((Get-CimInstance Win32_Processor | Select-Object -First 1).VirtualizationFirmwareEnabled)"
+          Get-WindowsFeature Hyper-V, Hyper-V-PowerShell -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) : $($_.InstallState)" }; "vmms : $((Get-Service vmms -ErrorAction SilentlyContinue).Status)"
+      - name: Télécharger l'ISO officielle chez Microsoft
+        shell: bash
+        run: ./iso/essai/iso_officielle.sh /d/officielle.iso
+      - name: Fabriquer l'ISO, sans droits particuliers
+        shell: powershell
+        run: |
+          $t = Get-Date; .\iso\fabriquer.ps1 -Iso D:\officielle.iso -Compte Alex -Sortie D:\CyberOS.iso; "durée : $([math]::Round(((Get-Date) - $t).TotalMinutes, 1)) min"
+      - name: Comparer avec l'officielle
+        shell: pwsh
+        run: ./iso/essai/verifier_iso.ps1 -Officielle D:\officielle.iso -Nouvelle D:\CyberOS.iso
