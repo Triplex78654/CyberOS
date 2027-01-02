@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A personal project to make a Windows 11 PC look good, stay light, stay safe and be ready for games.
+A personal project to build your own Windows 11: light, safe, tuned for games, then good-looking. It starts from the official ISO and turns no protection off.
 
 **This is work in progress. It is not ready for daily use.** Anyone who wants to help is welcome.
 
@@ -12,17 +12,89 @@ A personal project to make a Windows 11 PC look good, stay light, stay safe and 
 
 The engine drew this picture itself, with sample data and sample icons. The interface is in French.
 
-## The five parts
+## The parts of the project
 
 State on 2 January 2027.
 
 | Part | What it is | Works | Not done or not tried |
 |---|---|---|---|
+| [Your CyberOS ISO](iso/) | A double-click menu that takes the official Windows 11 ISO and builds yours. Or installs CyberOS in a single file, next to your Windows | Built on Windows in 2 minutes, then really installed in virtual machines, with TPM and Secure Boot. Microsoft's 1,066 files stay identical | Not tried on a real PC yet, nor with the Home edition |
+| [Game mode](jeu/) | A 60 KB program in C. During a game, background programs switch to efficiency mode, on a quarter of the cores. Afterwards, everything goes back | Tried with a fake game on Windows 11 and Windows Server 2025, even when the program is killed mid-game | Not tried with a real game yet |
+| [Search](lanceur/) | Alt + Space, a few letters, Enter. A small window in C instead of the Windows search panel | Tried on Windows 11 and Windows Server 2025: finds apps and settings, calculates, and only runs while you use it | It does not search inside files: it hands over to File Explorer |
+| [Measure a game](mesure_jeu/) | A script that counts the frames per second of a real game with [PresentMon](https://github.com/GameTechDev/PresentMon), and tells whether a difference is real | Finds the pace of a fake game to the tenth: 100, 116.4 and 90 frames per second | Not tried with a real game yet |
 | [Interface mockup](bureau/) | One HTML page: liquid glass in WebGL2, 11 slowly animated wallpapers, widgets, a settings panel called "Atelier" | 56 automated checks passed in Chromium. Display checked in WebKitGTK | Not tried on a real iPhone. Music, system readings and virtual machines are simulated |
 | [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11 | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card, and on a PC in daily use running Windows 11 26H2, with a 1080p screen and a 4K screen. Also plays your own videos and pictures | Tried with a single graphics card, a Radeon |
 | [Animate a picture](animateur/) | A web page that animates a still picture: sky, leaves, water, lights, mist, rain, petals, snow | Finds the sky and the lights, lets you correct them with a brush, saves an ordinary .jpg that the engine can animate. Tried in Chromium | Not tried on a real phone |
 | [Bar and widgets](moteur/src/) | The same program draws a glass app bar and widgets: time, music, week, Moon, processor, graphics card, memory, photos | On real throwaway Windows machines: the bar replaces the Windows one, opens and minimises apps, reads the current song, hides in full screen, and everything comes back on exit, even if the program is killed | Brand new. Widgets sit on one screen at a time, the one you choose. Temperature is read on AMD cards only. In French |
 | [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks and settings | Both levels applied on a throwaway Windows 11 25H2. Security settings were the same before and after. In a virtual machine: 330 MB of memory and 16 programs less | Nothing has been applied to a PC in daily use. No FPS gain is measured or promised |
+
+### Your CyberOS ISO
+
+Double-click `iso/CyberOS.cmd`: a menu opens (in French for now).
+
+1. **Try CyberOS next to your Windows.** CyberOS sits in a single file, and a choice appears at startup. No partition is created or erased. Choice 2 removes everything and restores the previous startup.
+2. **Build an ISO**, for a USB stick or a virtual machine. Setup always asks which disk to use: nothing is erased by itself.
+3. **Measure a game**, before and after.
+
+- **Microsoft's files are not modified.** The ISO gains an answer file and a settings folder, nothing else.
+- **Two levels.** "CyberOS" removes nothing useful. "Maximum" also replaces Windows search with the CyberOS one, and drops printing, the file index and phone links.
+- **Protections stay on**: TPM, Secure Boot, Defender, firewall, SmartScreen, User Account Control, updates. So do the [Store, Xbox, Game Bar, Photos and winget](iso/installation/recette.json).
+- **Your ISO contains Windows: keep it to yourself.** This repository only holds the builder. You need a Windows 11 licence, or the 90-day [evaluation version](https://www.microsoft.com/en-us/evalcenter/download-windows-11-enterprise) to try it.
+
+| At rest | Original Windows | CyberOS | CyberOS maximum |
+|---|---|---|---|
+| Programs running | 120 | 102 | 68 |
+| Services | 80 | 72 | 70 |
+| Memory reserved | 1,718 MB | 1,318 MB | 1,012 MB |
+| Memory in use | 2,033 MB | 1,650 MB | 1,284 MB |
+| Data sent in 5 minutes | 44 KB | 4 KB | 2 KB |
+| Disk space | 22.5 GB | 18.2 GB | 17.5 GB |
+
+Measured on 2 January 2027 in virtual machines (4 cores, 8 GB), with the evaluation version of Windows 11 Enterprise 26H2: seven quiet minutes, then five minutes of measurement.
+
+- **Quieter, and ready sooner.** Between the original and "maximum", on two machines of the same speed, startup goes from 26 to 20 seconds, and background work from 31 to 18 seconds of processor time in five minutes.
+- **This is not an FPS gain.** A cleaned Windows does not make a game faster by itself: [LTT Labs](https://www.lttlabs.com/articles/2026/11/25/fix-windows-or-switch-to-linux) found no clear difference. What matters is what runs during the game, hence game mode.
+- **What remains is mostly security.** Defender takes about 250 MB. It stays.
+- **Rewriting the whole Windows desktop** would save less than 60 MB more, measured by stopping Explorer and the Start menu. So the project keeps the Windows ones.
+
+### Game mode
+
+`cyberos_jeu.exe` waits, doing nothing, until a game comes to the front. Then:
+
+- the programs on your list (browsers, launchers, local AI…) switch to efficiency mode, on a quarter of the cores, the slowest ones;
+- the ones you chose to close are closed, then started again at the end with the same options;
+- the power plan switches to High performance, then back.
+
+With two screens, the program you are using is never slowed down. The game itself is never touched: it is only recognised by the folder it sits in. No hooks, no injection.
+
+Test with a fake game at 240 frames per second, on 4 cores, 2 January 2027. Two background programs keep every core busy: an extreme case, made for the test. Frames per second, median of six runs on three machines.
+
+| | Windows Server 2025 | slowest 1% | Windows 11 (ARM) | slowest 1% |
+|---|---|---|---|---|
+| Game alone | 238 | 198 | 234 | 106 |
+| With the two programs | 158 | 42 | 162 | 42 |
+| Same, with game mode | 240 | 227 | 239 | 139 |
+
+At rest it uses 0 ms of processor time in 20 seconds and about 1 MB of memory. On a PC where nothing runs in the background, it changes nothing.
+
+### Search
+
+**Alt + Space**, a few letters, **Enter**. It opens apps and Windows settings, calculates (`12*7`), and hands over to File Explorer or the browser. Shutting down and restarting ask for a confirmation. Nothing goes online unless you choose the web entry.
+
+| | Programs always running | Memory |
+|---|---|---|
+| Windows search | 7 | 142 MB |
+| CyberOS search | 0 | nothing at rest, 8 MB while it is open |
+
+It shows up in about a tenth of a second. During a game, the key goes back to the game. To change it: `recherche=` in `%LOCALAPPDATA%\CyberOS\jeu.txt`.
+
+### Measure a real game
+
+```powershell
+.\mesure_jeu\mesurer_jeu.ps1 -Quoi "my Windows"
+```
+
+Start your game and press **F10**: 60 seconds are measured. Do the same with the other setup, three times each, then `-Tableau` compares them. A difference smaller than the gap between two runs of the same setup is shown as not proven.
 
 ### The mockup
 
@@ -195,7 +267,7 @@ The cost of the glass and of the widgets of the mockup has **not been measured**
 
 ## What it does not do
 
-- It does not provide any Windows file or modified ISO.
+- It does not provide any Windows file or ISO: only the means to build yours from the official one.
 - It does not inject anything into games, and does not change any driver or game file.
 - It does not turn off security. The cleanup profile keeps Defender, the firewall, SmartScreen, User Account Control, Windows updates, TPM, Secure Boot and core isolation.
 
@@ -209,10 +281,11 @@ You can write in English or French. Rules and details are in [CONTRIBUTING.md](C
 
 ## Roadmap
 
-1. Try the engine, the bar and the widgets on other PCs: NVIDIA and Intel cards, other screens.
-2. Add widgets: notes, games, GitHub projects, virtual machines.
-3. Try the cleanup on the Home edition of Windows 11: it was measured on Enterprise.
-4. Translate the interface into English.
+1. Install the CyberOS ISO on a real PC and measure real games on it, before and after.
+2. Try the ISO with the Home edition of Windows 11: it was tried with Enterprise.
+3. Try the engine, the bar and the widgets on other PCs: NVIDIA and Intel cards, other screens. Then put them in the ISO.
+4. Add widgets: notes, games, GitHub projects, virtual machines.
+5. Translate the interface into English.
 
 ## Credits and licence
 

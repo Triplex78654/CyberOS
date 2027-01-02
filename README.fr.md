@@ -4,7 +4,7 @@
 
 [![Licence : MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Un projet personnel pour rendre un PC sous Windows 11 beau, léger, sûr et prêt à jouer.
+Un projet personnel pour se fabriquer son propre Windows 11 : léger, sûr, réglé pour les jeux, puis beau. À partir de l'ISO officielle, sans couper aucune protection.
 
 **C'est un projet en cours. Il n'est pas prêt pour un usage quotidien.** Toute aide est la bienvenue.
 
@@ -12,17 +12,89 @@ Un projet personnel pour rendre un PC sous Windows 11 beau, léger, sûr et prê
 
 Cette image est dessinée par le moteur lui-même, avec des données et des icônes d'exemple.
 
-## Les cinq parties
+## Les parties du projet
 
 État au 2 janvier 2027.
 
 | Partie | Ce que c'est | Ce qui marche | Ce qui manque ou n'est pas essayé |
 |---|---|---|---|
+| [Ton ISO CyberOS](iso/) | Un menu à double-clic qui prend l'ISO officielle de Windows 11 et fabrique la tienne. Ou qui installe CyberOS dans un seul fichier, à côté de ton Windows | Fabriquée sous Windows en 2 minutes, puis installée pour de vrai dans des machines virtuelles, avec TPM et démarrage sécurisé. Les 1 066 fichiers de Microsoft restent identiques | Pas encore essayée sur un vrai PC, ni avec l'édition Famille |
+| [Mode jeu](jeu/) | Un programme de 60 Ko, en C. Pendant une partie, les programmes de fond passent en mode efficacité, sur un quart des cœurs. Ensuite, tout revient | Essayé avec un faux jeu sur Windows 11 et Windows Server 2025, même quand le programme est tué en pleine partie | Pas encore essayé avec un vrai jeu |
+| [Recherche](lanceur/) | Alt + Espace, quelques lettres, Entrée. Une petite fenêtre en C à la place du panneau de recherche de Windows | Essayée sur Windows 11 et Windows Server 2025 : elle trouve applis et réglages, calcule, et ne tourne que pendant qu'on s'en sert | Elle ne cherche pas dans les fichiers : elle passe la main à l'Explorateur |
+| [Mesure d'un jeu](mesure_jeu/) | Un script qui compte les images par seconde d'un vrai jeu avec [PresentMon](https://github.com/GameTechDev/PresentMon), et dit si un écart est vrai ou non | Retrouve au dixième près le rythme d'un faux jeu : 100, 116,4 et 90 images par seconde | Pas encore essayée avec un vrai jeu |
 | [Maquette de l'interface](bureau/) | Une seule page HTML : verre liquide en WebGL2, 11 fonds animés doucement, des gadgets, un panneau de réglages appelé « Atelier » | 56 essais automatiques réussis dans Chromium. Affichage vérifié dans WebKitGTK | Pas essayée sur un vrai iPhone. La musique, les mesures et les machines virtuelles sont simulées |
 | [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11 | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique, et sur un PC de tous les jours en Windows 11 26H2, avec un écran 1080p et un écran 4K. Lit aussi tes vidéos et tes images | Essayé sur une seule carte graphique, une Radeon |
 | [Animer une image](animateur/) | Une page web qui anime une image fixe : ciel, feuilles, eau, lumières, brume, pluie, pétales, neige | Trouve le ciel et les lumières, se corrige au pinceau, enregistre un .jpg normal que le moteur sait animer. Essayé dans Chromium | Pas essayé sur un vrai téléphone |
 | [Barre et gadgets](moteur/src/) | Le même programme dessine une barre d'applis en verre et des gadgets : heure, musique, semaine, lune, processeur, carte graphique, mémoire, photos | Sur de vrais Windows jetables : la barre remplace celle de Windows, ouvre et range les applis, lit la musique en cours, se cache en plein écran, et tout revient à l'arrêt, même si le programme est tué | Toute neuve. Les gadgets se mettent sur un écran à la fois, au choix. La température ne se lit que sur une carte AMD |
 | [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches et les réglages | Les deux niveaux appliqués sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après. Dans une machine virtuelle : 330 Mo de mémoire et 16 programmes en moins | Rien n'a été appliqué sur un PC utilisé tous les jours. Aucun gain de FPS n'est mesuré ni promis |
+
+### Ton ISO CyberOS
+
+Double-clique sur `iso/CyberOS.cmd` : un menu s'ouvre.
+
+1. **Essayer CyberOS à côté de ton Windows.** CyberOS tient dans un seul fichier, et un choix apparaît au démarrage. Aucune partition n'est créée ni effacée. Le choix 2 enlève tout et remet le démarrage d'avant.
+2. **Fabriquer une ISO**, pour une clé USB ou une machine virtuelle. L'installation te demande toujours sur quel disque aller : rien ne s'efface tout seul.
+3. **Mesurer un jeu**, avant et après.
+
+- **Les fichiers de Microsoft ne sont pas modifiés.** L'ISO gagne un fichier de réponses et un dossier de réglages, c'est tout.
+- **Deux niveaux.** « CyberOS » n'enlève rien d'utile. « Maximum » remplace aussi la recherche de Windows par celle de CyberOS, et retire l'impression, l'index des fichiers et les liens avec le téléphone.
+- **Les protections restent** : TPM, démarrage sécurisé, Defender, pare-feu, SmartScreen, contrôle de compte, mises à jour. Le [Store, Xbox, Game Bar, Photos et winget](iso/installation/recette.json) aussi.
+- **Ton ISO contient Windows : garde-la pour toi.** Ce dépôt ne contient que la fabrique. Il te faut une licence de Windows 11, ou la [version d'évaluation](https://www.microsoft.com/fr-fr/evalcenter/download-windows-11-enterprise) de 90 jours pour essayer.
+
+| Au repos | Windows d'origine | CyberOS | CyberOS maximum |
+|---|---|---|---|
+| Programmes ouverts | 120 | 102 | 68 |
+| Services | 80 | 72 | 70 |
+| Mémoire réservée | 1 718 Mo | 1 318 Mo | 1 012 Mo |
+| Mémoire occupée | 2 033 Mo | 1 650 Mo | 1 284 Mo |
+| Données envoyées en 5 minutes | 44 Ko | 4 Ko | 2 Ko |
+| Place sur le disque | 22,5 Go | 18,2 Go | 17,5 Go |
+
+Mesuré le 2 janvier 2027 dans des machines virtuelles (4 cœurs, 8 Go), avec la version d'évaluation de Windows 11 Entreprise 26H2 : sept minutes de calme, puis cinq minutes de mesure.
+
+- **Plus calme et plus vite prêt.** Entre l'origine et « maximum », sur deux machines de même vitesse, le démarrage passe de 26 à 20 secondes, et le travail de fond de 31 à 18 secondes de processeur en cinq minutes.
+- **Ce n'est pas un gain d'images par seconde.** Un Windows nettoyé ne rend pas un jeu plus rapide à lui seul : [LTT Labs](https://www.lttlabs.com/articles/2026/11/25/fix-windows-or-switch-to-linux) n'a pas trouvé d'écart net. Ce qui compte, c'est ce qui tourne pendant la partie, d'où le mode jeu.
+- **Ce qui reste est surtout de la sécurité.** Defender prend environ 250 Mo. Il reste.
+- **Récrire tout le bureau de Windows** ferait gagner moins de 60 Mo de plus, mesuré en arrêtant l'Explorateur et le menu Démarrer. Le projet garde donc ceux de Windows.
+
+### Mode jeu
+
+`cyberos_jeu.exe` attend, sans rien faire, qu'un jeu passe au premier plan. Alors :
+
+- les programmes de ta liste (navigateurs, lanceurs, IA locale…) passent en mode efficacité, sur un quart des cœurs, les moins rapides ;
+- ceux que tu as choisis de fermer se ferment, puis se relancent à la fin, avec les mêmes options ;
+- l'alimentation passe en « Performances élevées », puis revient comme avant.
+
+Sur deux écrans, le programme dont tu te sers n'est jamais ralenti. Le jeu lui-même n'est jamais touché : il est seulement reconnu à l'endroit où il est rangé. Aucun crochet, aucune injection.
+
+Essai avec un faux jeu à 240 images par seconde, sur 4 cœurs, le 2 janvier 2027. Deux programmes de fond occupent tous les cœurs : c'est un cas extrême, fabriqué pour l'essai. Images par seconde, médiane de six mesures sur trois machines.
+
+| | Windows Server 2025 | 1 % les plus lentes | Windows 11 (ARM) | 1 % les plus lentes |
+|---|---|---|---|---|
+| Jeu seul | 238 | 198 | 234 | 106 |
+| Avec les deux programmes | 158 | 42 | 162 | 42 |
+| Les mêmes, avec le mode jeu | 240 | 227 | 239 | 139 |
+
+Au repos, il prend 0 ms de processeur en 20 secondes et environ 1 Mo de mémoire présente. Sur un PC où rien ne tourne en fond, il ne change rien.
+
+### La recherche
+
+**Alt + Espace**, quelques lettres, **Entrée**. Elle ouvre les applis et les réglages de Windows, calcule (`12*7`), et passe la main à l'Explorateur ou au navigateur. « Éteindre » et « Redémarrer » demandent une confirmation. Rien n'est envoyé sur internet, sauf si tu choisis « sur le web ».
+
+| | Programmes ouverts en permanence | Mémoire |
+|---|---|---|
+| Recherche de Windows | 7 | 142 Mo |
+| Recherche de CyberOS | 0 | rien au repos, 8 Mo pendant qu'elle est ouverte |
+
+Elle s'affiche en un dixième de seconde environ. Pendant une partie, la touche est rendue au jeu. Pour en changer : `recherche=` dans `%LOCALAPPDATA%\CyberOS\jeu.txt`.
+
+### Mesurer un vrai jeu
+
+```powershell
+.\mesure_jeu\mesurer_jeu.ps1 -Quoi "mon Windows"
+```
+
+Lance ton jeu, appuie sur **F10** : 60 secondes sont mesurées. Refais la même chose avec l'autre réglage, trois fois chacun, puis `-Tableau` compare. Un écart plus petit que celui entre deux mesures du même réglage est affiché « pas prouvé ».
 
 ### La maquette
 
@@ -195,7 +267,7 @@ Le coût du verre et des gadgets de la maquette n'a **pas été mesuré**.
 
 ## Ce que le projet ne fait pas
 
-- Il ne fournit aucun fichier de Windows ni ISO modifiée.
+- Il ne fournit aucun fichier de Windows ni ISO : seulement de quoi fabriquer la tienne à partir de l'officielle.
 - Il n'injecte rien dans les jeux, et ne modifie ni pilote ni fichier de jeu.
 - Il ne désactive pas la sécurité. Le profil de nettoyage garde Defender, le pare-feu, SmartScreen, le contrôle de compte, les mises à jour de Windows, le TPM, le démarrage sécurisé et l'isolation du noyau.
 
@@ -209,10 +281,11 @@ Tu peux écrire en français ou en anglais. Les règles et les détails sont dan
 
 ## Feuille de route
 
-1. Essayer le moteur, la barre et les gadgets sur d'autres PC : cartes NVIDIA et Intel, autres écrans.
-2. Ajouter des gadgets : notes, jeux, projets GitHub, machines virtuelles.
-3. Essayer le nettoyage sur l'édition Famille de Windows 11 : il a été mesuré sur l'édition Entreprise.
-4. Traduire l'interface en anglais.
+1. Installer l'ISO CyberOS sur un vrai PC et y mesurer de vrais jeux, avant et après.
+2. Essayer l'ISO avec l'édition Famille de Windows 11 : elle a été essayée avec l'édition Entreprise.
+3. Essayer le moteur, la barre et les gadgets sur d'autres PC : cartes NVIDIA et Intel, autres écrans. Puis les mettre dans l'ISO.
+4. Ajouter des gadgets : notes, jeux, projets GitHub, machines virtuelles.
+5. Traduire l'interface en anglais.
 
 ## Crédits et licence
 
