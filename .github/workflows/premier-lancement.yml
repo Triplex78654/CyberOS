@@ -3,7 +3,7 @@ name: Premier lancement
 on:
   workflow_dispatch:
   push:
-    paths: ['moteur/**', 'animateur/**', 'essais/fonds/**', 'recette/**', 'essais/*.ps1', '.github/workflows/premier-lancement.yml']
+    paths: ['moteur/**', 'animateur/**', 'essais/fonds/**', 'recette/**', 'essais/*.ps1', 'essais/pc/**', '.github/workflows/premier-lancement.yml']
 permissions:
   contents: read
 concurrency:
@@ -84,7 +84,7 @@ jobs:
     name: Barre et gadgets sur ${{ matrix.windows }}
     needs: fabriquer
     runs-on: ${{ matrix.windows }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
