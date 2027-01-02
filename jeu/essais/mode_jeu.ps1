@@ -10,6 +10,7 @@ public static class W { [StructLayout(LayoutKind.Sequential)] public struct S { 
  [DllImport("kernel32.dll")] static extern bool GetProcessInformation(IntPtr h, int k, ref S s, int n); [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
  [DllImport("kernel32.dll")] static extern bool GetProcessDefaultCpuSets(IntPtr h, uint[] v, int n, out int k); public static int Coeurs(IntPtr h) { int k; GetProcessDefaultCpuSets(h, new uint[64], 64, out k); return k; }
  public static bool Efficace(IntPtr h) { var s = new S { v = 1 }; GetProcessInformation(h, 4, ref s, 12); return (s.c & 1) == 1 && (s.e & 1) == 1; }
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out int p); public static int QuiDevant() { int p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p; }
  public static void Devant(IntPtr w) { PostMessageW(w, 0x8000, IntPtr.Zero, IntPtr.Zero); } public static void Reduire(IntPtr w) { PostMessageW(w, 0x8001, IntPtr.Zero, IntPtr.Zero); } }
 '@
 Get-Process WWAHost, wsl -ErrorAction SilentlyContinue | Stop-Process -Force   # fenêtres d'accueil de la machine d'essai, qui passent devant tout
@@ -42,8 +43,8 @@ if ($l.Count -ge 2 -and $l[0] -ne $l[1]) { $l | ForEach-Object { Dire "    $_" }
 (& $jouer 'mode-jeu-2' 20).WaitForExit(); Start-Sleep 8
 # Deux écrans : le jeu reste visible et on se sert d'un autre programme, puis du navigateur, puis on réduit le jeu, puis on y revient
 Copy-Item "$Fabrique\fauxjeu.exe" "$T\bureau\chrome.exe"; $g = & $jouer 'aller-retour' 60; Start-Sleep 8; $d = Calmes; $b = & $jouer 'bureau' 4 "$T\bureau\pasunjeu.exe"; Start-Sleep 3; $e = Calmes; $b.WaitForExit(); [W]::Devant($g.MainWindowHandle); Start-Sleep 2
-$b = & $jouer 'bureau' 4 "$T\bureau\chrome.exe"; Start-Sleep 3; $f = Calmes; $b.WaitForExit(); $g.Refresh(); [W]::Devant($g.MainWindowHandle); Start-Sleep 6; $h = Calmes; [W]::Reduire($g.MainWindowHandle); Start-Sleep 7; $k = Calmes; [W]::Devant($g.MainWindowHandle); Start-Sleep 6; $m2 = Calmes
-Noter ($d -eq 2 -and $e -eq 2) "jeu visible, autre programme devant : toujours calmés ($d puis $e)"; Noter ($f -eq 0 -and $h -eq 2) "navigateur au premier plan : il redevient normal ($f calmés), puis se calme au retour dans le jeu ($h)"; Noter ($k -eq 0 -and $m2 -eq 2) "jeu réduit : tout redevient normal ($k calmés), puis se calme au retour ($m2)"
+$b = & $jouer 'bureau' 4 "$T\bureau\chrome.exe"; Start-Sleep 3; $f = Calmes; $vrai = [W]::QuiDevant() -eq $b.Id; $b.WaitForExit(); $g.Refresh(); [W]::Devant($g.MainWindowHandle); Start-Sleep 6; $h = Calmes; [W]::Reduire($g.MainWindowHandle); Start-Sleep 7; $k = Calmes; [W]::Devant($g.MainWindowHandle); Start-Sleep 6; $m2 = Calmes
+Noter ($d -eq 2 -and $e -eq 2) "jeu visible, autre programme devant : toujours calmés ($d puis $e)"; if ($vrai) { Noter ($f -eq 0 -and $h -eq 2) "navigateur au premier plan : il redevient normal ($f calmés), puis se calme au retour dans le jeu ($h)" } else { Dire "  info navigateur au premier plan : pas vérifiable ici, $((Get-Process -Id ([W]::QuiDevant())).Name) passe devant tout sur cette machine d'essai" }; Noter ($k -eq 0 -and $m2 -eq 2) "jeu réduit : tout redevient normal ($k calmés), puis se calme au retour ($m2)"
 
 # 4. Tué en pleine partie : le lancement suivant remet tout
 Stop-Process -Name cyberos_jeu -Force; $g.WaitForExit(); Start-Sleep 2; $d = Calmes; Start-Process "$T\cyberos_jeu.exe"; Start-Sleep 4; Noter ($d -eq 2 -and (Calmes) -eq 0 -and (& $plan) -eq $p0) "tué en pleine partie : $d programmes restés calmés, $(Calmes) après le lancement suivant"

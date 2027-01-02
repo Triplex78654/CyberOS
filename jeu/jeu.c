@@ -214,7 +214,8 @@ static void regarder(HWND w) {
   static DWORD dernier; if (bavard && pid != dernier) { dernier = pid; wchar_t c[1024] = L"?"; chemin(pid, c, 1024, NULL, NULL); journal(L"  au premier plan : %ls (%lu)", PathFindFileNameW(c), pid); }
   if (jeuPid) {
     // Jeu réduit : tout redevient normal. Jeu encore à l'écran, mais tu te sers d'un autre programme (deuxième écran) : lui seul redevient normal
-    if (pid == jeuPid) jeuFen = w; int d = pid == jeuPid || (IsWindowVisible(jeuFen) && !IsIconic(jeuFen)); wchar_t c[1024] = L"", n[64] = L""; if (d && pid != jeuPid && chemin(pid, c, 1024, NULL, NULL)) wcsncpy(n, PathFindFileNameW(c), 63);
+    if (pid == jeuPid) jeuFen = w;
+    int d = pid == jeuPid || (IsWindowVisible(jeuFen) && !IsIconic(jeuFen)); wchar_t c[1024] = L"", n[64] = L""; if (d && pid != jeuPid && chemin(pid, c, 1024, NULL, NULL)) wcsncpy(n, PathFindFileNameW(c), 63);
     if (d == devant && !_wcsicmp(n, libre)) return;
     devant = d; wcscpy(libre, n); if (!d) remettreLents(NULL); else { if (libre[0]) remettreLents(libre); calmer(); } noterReste(); return; }
   wchar_t c[1024]; ULONGLONG cr = 0, t = 0; if (chemin(pid, c, 1024, &cr, &t) && cr && estUnJeu(c)) { tPremier = t; jeuFen = w; debutPartie(pid, cr, c, 0); }
