@@ -14,10 +14,10 @@ Get-Process WWAHost, wsl -ErrorAction SilentlyContinue | Stop-Process -Force
 $T = "$env:RUNNER_TEMP\lan"; Remove-Item $T -Recurse -Force -ErrorAction SilentlyContinue; $J = "$T\steamapps\common\Faux Jeu"; New-Item -ItemType Directory -Force $T, $J, "$T\reglages" | Out-Null; Copy-Item "$Fabrique\cyberos_lanceur.exe", "$Fabrique\cyberos_jeu.exe" $T; Copy-Item "$Fabrique\fauxjeu.exe" $J
 $env:CYBEROS_DOSSIER = "$T\reglages"; $env:CYBEROS_TEMPS = "$T\temps.txt"; $f = "$T\liste.txt"
 # 1. Ce qu'elle trouve
-foreach ($q in 'note', 'bloc', 'paint', 'pan', 'reglages', 'eteindre', 'maj', 'ecran', 'wifi', 'gpu', '(12+3)*4,5', 'zzzz') { Start-Process "$T\cyberos_lanceur.exe" -ArgumentList '--liste', "`"$q`"", "`"$f`"" -Wait }
+foreach ($q in 'note', 'bloc', 'paint', 'pan', 'reglages', 'eteindre', 'maj', 'ecran', 'wifi', 'manette', '(12+3)*4,5', 'zzzz') { Start-Process "$T\cyberos_lanceur.exe" -ArgumentList '--liste', "`"$q`"", "`"$f`"" -Wait }
 $l = Get-Content $f -Encoding UTF8; $l | ForEach-Object { Write-Host "  $_" }; $tx = $l -join "`n"
 Noter ($tx -match '« note »[^\n]*\n\s+1\. (Notepad|Bloc-notes)') '« note » : le Bloc-notes en premier'; Noter ($tx -match '« reglages »[^\n]*\n\s+1\. Réglages') '« reglages », sans accent : Réglages'; Noter ($tx -match '« eteindre »[^\n]*\n\s+1\. Éteindre') '« eteindre » : Éteindre'; Noter ($tx -match '\n\s+1\. = 67,5') '(12+3)*4,5 = 67,5'
-Noter ($tx -match '« maj »[^\n]*\n\s+1\. Windows Update') '« maj » : Windows Update'; Noter ($tx -match '« ecran »[^\n]*\n\s+1\. Affichage') '« ecran » : Affichage'; Noter ($tx -match '« gpu »[^\n]*\n\s+1\. Carte graphique') '« gpu » : Carte graphique'
+Noter ($tx -match '« maj »[^\n]*\n\s+1\. Windows Update') '« maj » : Windows Update'; Noter ($tx -match '« ecran »[^\n]*\n\s+1\. Affichage') '« ecran » : Affichage'; Noter ($tx -match '« manette »[^\n]*\n\s+1\. Bluetooth et appareils') '« manette » : Bluetooth et appareils'
 $n = [int][regex]::Match($tx, '(\d+) applis lues').Groups[1].Value; Noter ($n -gt 10) "$n applis lues"
 # 2. La touche
 Start-Process "$T\cyberos_jeu.exe"; Start-Sleep 3; $ms = @(); foreach ($i in 1..5) { $x = [L]::Touche(); $ms += [math]::Round($x); Start-Sleep -Milliseconds 700; if ($i -eq 1) { $p = Get-Process -Id ([L]::Pid()); Start-Sleep 2; $p.Refresh(); Write-Host ("  ouverte : {0:n1} Mo réservés, {1:n1} Mo présents, {2:n0} ms de processeur, au premier plan : {3}" -f ($p.PrivateMemorySize64 / 1MB), ($p.WorkingSet64 / 1MB), $p.TotalProcessorTime.TotalMilliseconds, [L]::Devant()) }; [L]::Touche1(0x1B); Start-Sleep -Milliseconds 500 }

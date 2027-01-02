@@ -1,5 +1,7 @@
 ﻿# CyberOS, le menu : tout se lance d'ici, sans ligne de commande. Ouvert par « CyberOS.cmd ».
 param([switch]$Admin)
+# Le « Contrôle intelligent des applications » de Windows bride les scripts non signés : mieux vaut le dire que de planter
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { Write-Host "Windows bride ce menu : le Contrôle intelligent des applications est actif sur ce PC, et CyberOS n'est pas signé.`nIl se règle dans Sécurité Windows, Contrôle des applications et du navigateur. Le couper retire une protection, à toi de décider ; il peut se remettre ensuite." -ForegroundColor Yellow; Read-Host 'Entrée pour fermer' | Out-Null; return }
 $ErrorActionPreference = 'Stop'; $ici = $PSScriptRoot; $mesure = @("$ici\..\mesure_jeu\mesurer_jeu.ps1", "$ici\mesure\mesurer_jeu.ps1") | Where-Object { Test-Path $_ } | Select-Object -First 1
 $EVAL = 'https://www.microsoft.com/fr-fr/evalcenter/download-windows-11-enterprise'; $NORMALE = 'https://www.microsoft.com/fr-fr/software-download/windows11'
 function Oui($q) { (Read-Host "$q (oui/non)") -match '^\s*o' }
@@ -15,7 +17,7 @@ function Nom-Compte { do { $n = (Read-Host 'Nom de ton compte sur CyberOS').Trim
 function Choisir-Niveau { Write-Host "`n  1. CyberOS   : sans pub ni collecte, réglé pour les jeux, rien d'utile en moins`n  2. Maximum   : encore moins de programmes, mais sans recherche Windows ni impression"; if ((Read-Host 'Niveau (1 ou 2)') -eq '2') { 'maximum' } else { 'cyberos' } }
 function Faire($quoi) {
   switch ($quoi) {
-    '1' { $iso = Choisir-Iso; if (-not $iso) { return }; $niveau = Choisir-Niveau; Write-Host ''; & "$ici\a_cote.ps1" -Iso $iso -Niveau $niveau
+    '1' { Write-Host "`nConseil : prends l'ISO de la version d'essai (Entreprise). C'est elle qui a été testée dans ce mode. Une édition Famille n'y a jamais été essayée."; $iso = Choisir-Iso; if (-not $iso) { return }; $niveau = Choisir-Niveau; Write-Host ''; & "$ici\a_cote.ps1" -Iso $iso -Niveau $niveau
       if (-not (Oui "`nLe faire maintenant ? Rien n'est effacé, et tout s'enlève avec le choix 2")) { return }; & "$ici\a_cote.ps1" -Iso $iso -Niveau $niveau -Compte (Nom-Compte) -Faire; if (Oui 'Redémarrer maintenant ?') { & shutdown.exe /r /t 5 } }
     '2' { if (Oui 'Enlever CyberOS de ce PC, avec tout ce qu''il contient ?') { & "$ici\a_cote.ps1" -Enlever } }
     '3' { $iso = Choisir-Iso; if (-not $iso) { return }; & "$ici\fabriquer.ps1" -Iso $iso -Niveau (Choisir-Niveau) -Compte (Nom-Compte) -Sortie (Join-Path (Split-Path $iso) 'CyberOS.iso') }

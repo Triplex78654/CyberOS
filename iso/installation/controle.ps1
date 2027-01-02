@@ -15,6 +15,7 @@ Noter ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Polici
 $d = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
 $sb = try { Confirm-SecureBootUEFI } catch { $false }; $b.Add("  info démarrage sécurisé : $sb ; TPM : $((Get-Tpm -ErrorAction SilentlyContinue).TpmPresent) ; isolation (VBS) : $($d.VirtualizationBasedSecurityStatus) ; intégrité de la mémoire : $($d.SecurityServicesRunning -contains 2)")
 $sc = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -ErrorAction SilentlyContinue).SmartScreenEnabled; Noter ($sc -ne 'Off') "SmartScreen non coupé ($sc)"
+$b.Add("  info Contrôle intelligent des applications : $($p.SmartAppControlState)")
 $u = try { $s = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher(); "répond, $($s.Search('IsInstalled=0').Updates.Count) mise(s) à jour proposée(s)" } catch { "échec : $($_.Exception.Message)" }; Noter ($u -like 'répond*') "Windows Update $u"
 foreach ($a in 'Microsoft.WindowsStore', 'Microsoft.SecHealthUI') { Noter ([bool](Get-AppxPackage -AllUsers $a)) "$a présent" }
 $b.Add("  info Xbox : $([bool](Get-AppxPackage -AllUsers Microsoft.GamingApp)) ; applis : $(@(Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework } | ForEach-Object Name | Sort-Object -Unique).Count) ; tâches actives : $(@(Get-ScheduledTask | Where-Object State -ne 'Disabled').Count)")
