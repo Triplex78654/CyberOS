@@ -8,9 +8,9 @@
 
    Fais au moins trois mesures de chaque : deux mesures du même réglage ne donnent jamais le même chiffre, et c'est cet écart qui dit si un gain est vrai. #>
 [CmdletBinding()] param([string]$Quoi, [int]$Secondes = 60, [string]$Touche = 'F10', [switch]$Maintenant, [switch]$Simple, [switch]$Tableau, [string]$Dossier = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CYBEROS\mesures_jeux'), [string]$PresentMon = (Join-Path $PSScriptRoot 'PresentMon.exe'))
-$ErrorActionPreference = 'Stop'; $F = [Globalization.CultureInfo]::InvariantCulture; $liste = Join-Path $Dossier 'mesures.csv'; New-Item -ItemType Directory -Force $Dossier | Out-Null
-$VERSION = '2.6.1'; $ADRESSE = "https://github.com/GameTechDev/PresentMon/releases/download/v$VERSION/PresentMon-$VERSION-x64.exe"
-function Nombre($x) { $d = 0.0; if ([double]::TryParse([string]$x, [Globalization.NumberStyles]::Float, $F, [ref]$d)) { $d } else { [double]::NaN } }
+$ErrorActionPreference = 'Stop'; $POINT = [Globalization.CultureInfo]::InvariantCulture; $liste = Join-Path $Dossier 'mesures.csv'; New-Item -ItemType Directory -Force $Dossier | Out-Null
+$VERSION = '2.6.1'; $ADRESSE = "https://github.com/GameTechDev/PresentMon/releases/download/v$VERSION/PresentMon-$VERSION-x64.exe"; $EMPREINTE = '809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a'
+function Nombre($x) { $d = 0.0; if ([double]::TryParse([string]$x, [Globalization.NumberStyles]::Float, $POINT, [ref]$d)) { $d } else { [double]::NaN } }
 function Moyenne($l) { ($l | Measure-Object -Average).Average }
 
 # Un fichier de PresentMon : une ligne par image. Le jeu est le programme qui en a présenté le plus
@@ -38,7 +38,10 @@ if ($Tableau) {
 }
 
 if (-not $Quoi) { throw 'Dis ce que tu mesures, par exemple : -Quoi "mon Windows"' }
-if (-not (Test-Path $PresentMon)) { throw "Il manque PresentMon (Intel, gratuit). Télécharge-le ici, puis pose-le à côté de ce script sous le nom PresentMon.exe :`n$ADRESSE" }
+if (-not (Test-Path $PresentMon)) {
+  Write-Host "Il manque PresentMon $VERSION, l'outil gratuit d'Intel qui compte les images (980 Ko) :`n$ADRESSE"; if ((Read-Host 'Le télécharger maintenant ? (oui/non)') -notmatch '^o') { return }
+  [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest $ADRESSE -OutFile $PresentMon -UseBasicParsing; if ((Get-FileHash $PresentMon).Hash -ne $EMPREINTE) { Remove-Item $PresentMon; throw 'Le fichier reçu n''est pas celui attendu : il est effacé.' }
+}
 $sg = Get-AuthenticodeSignature $PresentMon; if ($sg.Status -ne 'Valid' -or $sg.SignerCertificate.Subject -notmatch 'Intel') { throw "Ce PresentMon n'est pas celui d'Intel ($($sg.Status))." }
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Ouvre PowerShell en administrateur : Windows ne montre ses notes sur les images qu''à un administrateur.' }
 $csv = Join-Path $Dossier "images_$(Get-Date -Format yyyyMMdd_HHmmss).csv"; $a = @('--timed', $Secondes, '--output_file', "`"$csv`"", '--no_console_stats', '--stop_existing_session', '--session_name', 'CyberOS', '--terminate_after_timed'); if ($Maintenant) { $a += '--delay', '3' } else { $a += '--hotkey', $Touche }; if ($Simple) { $a += '--no_track_display', '--no_track_gpu', '--no_track_input' }; $err = Join-Path $env:TEMP 'cyberos_presentmon.txt'
@@ -48,5 +51,5 @@ while (-not $pm.HasExited) { Start-Sleep -Milliseconds 300; if (-not $vu -and (G
 $f = Get-ChildItem $Dossier -Filter "$([IO.Path]::GetFileNameWithoutExtension($csv))*.csv" | Sort-Object Length -Descending | Select-Object -First 1; if (-not $f) { throw "PresentMon n'a vu aucune image. $((Get-Content $err -Raw))" }
 $r = Resumer $f.FullName; $o = Get-CimInstance Win32_OperatingSystem; $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'; $cg = Get-CimInstance Win32_VideoController | Sort-Object AdapterRAM -Descending | Select-Object -First 1; $nv = 'C:\CYBEROS\installation\niveau.txt'
 $r | Add-Member date (Get-Date -Format 'yyyy-MM-dd HH:mm'); $r | Add-Member quoi $Quoi; $r | Add-Member windows "$($v.CurrentBuild).$($v.UBR)$(if (Test-Path $nv) { ', CyberOS ' + (Get-Content $nv -Raw).Trim() })"; $r | Add-Member carte "$($cg.Name) $($cg.DriverVersion)"; $r | Add-Member programmes (Get-Process).Count; $r | Add-Member memoireLibreMo ([math]::Round($o.FreePhysicalMemory / 1KB)); $r | Add-Member modeJeu ([bool](Get-Process cyberos_jeu -ErrorAction SilentlyContinue))
-$r | Select-Object date, quoi, jeu, parSeconde, un, dixieme, saccades, processeurMs, carteMs, retardMs, limite, images, secondes, windows, carte, programmes, memoireLibreMo, modeJeu | ForEach-Object { $x = $_; foreach ($p in $x.PSObject.Properties) { if ($p.Value -is [double]) { $p.Value = $p.Value.ToString($F) } }; $x } | Export-Csv $liste -Append -NoTypeInformation -Delimiter ';' -Encoding UTF8
+$r | Select-Object date, quoi, jeu, parSeconde, un, dixieme, saccades, processeurMs, carteMs, retardMs, limite, images, secondes, windows, carte, programmes, memoireLibreMo, modeJeu | ForEach-Object { $x = $_; foreach ($p in $x.PSObject.Properties) { if ($p.Value -is [double]) { $p.Value = $p.Value.ToString($POINT) } }; $x } | Export-Csv $liste -Append -NoTypeInformation -Delimiter ';' -Encoding UTF8
 Write-Host ("{0} : {1} images par seconde, 1 % les plus lentes {2}, {3} saccades par minute. Limité par : {4}." -f $r.jeu, $r.parSeconde, $r.un, $r.saccades, $r.limite); Write-Host "Noté dans $liste. Pour comparer : .\mesurer_jeu.ps1 -Tableau"
