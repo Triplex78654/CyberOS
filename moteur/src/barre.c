@@ -12,6 +12,7 @@ enum { G_APPLI, G_TRAIT, G_DEMARRER, G_RECHERCHE, G_HEURE };
 #define WM_APPBARRE (WM_APP + 4)
 #define REGLAGES L"windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"
 #define MAGASIN L"Microsoft.WindowsStore_8wekyb3d8bbwe!App"
+#define EXPLORATEUR L"Microsoft.Windows.Explorer"
 
 typedef struct {
     int genre, epingle, nb;                       /* nb : fenêtres ouvertes */
@@ -57,6 +58,8 @@ static void lire_raccourci(Tuile *t) {
         if ((q = wcsstr(a, L"--processStart"))) { q += 14; while (*q == L' ' || *q == L'"') q++; for (z = q; *z && *z != L'"' && *z != L' '; z++) ; *z = 0; if (*q && (z = wcsrchr(t->exe, L'\\')) && z - t->exe + wcslen(q) < MAX_PATH - 2) wcscpy(z + 1, q); }
     }
     LIBERER(p); LIBERER(f); LIBERER(l);
+    /* le raccourci de l'explorateur ne dit pas quel programme il ouvre */
+    if (!t->exe[0] && (!_wcsicmp(t->aumid, EXPLORATEUR) || commence(fichier_de(t->cible), L"File Explorer") || commence(fichier_de(t->cible), L"Explorateur de fichiers"))) { wcscpy(t->aumid, EXPLORATEUR); GetWindowsDirectoryW(t->exe, MAX_PATH - 20); wcscat(t->exe, L"\\explorer.exe"); }
 }
 static void resoudre(Tuile *t) {
     DWORD n = MAX_PATH; const wchar_t *c = t->cible;
@@ -65,9 +68,10 @@ static void resoudre(Tuile *t) {
     else if (commence(c, L"ms-settings:")) wcscpy(t->aumid, REGLAGES);
     else if (commence(c, L"shell:AppsFolder\\")) copier(t->aumid, c + 17, 140);
     else if (finit(c, L".lnk")) lire_raccourci(t);
-    else if (!_wcsicmp(c, L"explorer.exe")) { GetWindowsDirectoryW(t->exe, MAX_PATH - 20); wcscat(t->exe, L"\\explorer.exe"); }
+    else if (!_wcsicmp(c, L"explorer.exe")) { wcscpy(t->aumid, EXPLORATEUR); GetWindowsDirectoryW(t->exe, MAX_PATH - 20); wcscat(t->exe, L"\\explorer.exe"); }
     else if (finit(c, L".exe")) copier(t->exe, c, MAX_PATH);
     if (!t->nom[0] && t->exe[0]) { n = 79; if (FAILED(AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME, t->exe, NULL, t->nom, &n))) t->nom[0] = 0; }
+    if (!t->nom[0] && !_wcsicmp(c, L"navigateur")) wcscpy(t->nom, L"Navigateur");
     if (!t->nom[0]) { wchar_t *p; copier(t->nom, fichier_de(c), 80); if ((p = wcsrchr(t->nom, L'.'))) *p = 0; }
 }
 /* 0 : pas la même appli ; sinon, plus le nombre est grand, plus c'est sûr */

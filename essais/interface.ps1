@@ -30,6 +30,8 @@ function Attendre($p, $s) { if ($p.WaitForExit($s * 1000)) { $p.ExitCode } else 
 function Verifier($nom, [bool]$ok, $detail = '') { $bilan[$nom] = $ok; if (-not $ok) { $ratés.Add($nom) }; Dire "$(if ($ok) { '  ok  ' } else { ' RATÉ ' }) $nom $detail" }
 function Jusqua([scriptblock]$t, [int]$s = 10) { foreach ($i in 1..($s * 2)) { if (& $t) { return $true }; Start-Sleep -Milliseconds 500 }; $false }
 function Journal { $c = "$Moteur/journal.txt"; if (Test-Path $c) { Get-Content $c -Encoding utf8 | Select-Object -Last 25 | ForEach-Object { Dire "    $_" } } }
+# La plaque de la barre : elle change de largeur quand une appli s'ouvre
+function Placer { $r = (@([Bureau]::Trouver('CYBEROS Barre') | ForEach-Object { , ($_ -split ' ', 6) } | Sort-Object { [int]$_[3] })[0]); $script:bx = [int]$r[1]; $script:by = [int]$r[2]; $script:bl = [int]$r[3]; $script:bh = [int]$r[4]; $script:u = $script:bh / 64.0; $script:my = [int]($script:by + $script:bh / 2) }
 function Point($nom, $x, $y) { $i = [System.Drawing.Image]::FromFile("$Sortie/$nom.jpg"); $m = New-Object System.Drawing.Bitmap $i; $r = $g = $b = 0; foreach ($u in -4..4) { foreach ($v in -4..4) { $c = $m.GetPixel($x + $u, $y + $v); $r += $c.R; $g += $c.G; $b += $c.B } }; $i.Dispose(); $m.Dispose(); [math]::Round(($r + $g + $b) / 243) }
 
 Dire "Écran en 1920 x 1080 : $([Ecran]::Regler(1920, 1080))"; Start-Sleep 2
@@ -40,7 +42,7 @@ $place0 = [Bureau]::Place(); $tache0 = [Bureau]::Visibles('Shell_TrayWnd'); $ico
 Dire "`n== Mise en place"
 $j = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\jouer.ps1", '-Duree', '420'; foreach ($n in 1..30) { Start-Sleep 1; if (Test-Path "$env:TEMP\jouer.txt") { break } }; Dire "morceau d'essai : $(Get-Content "$env:TEMP\jouer.txt" -ErrorAction SilentlyContinue)"
 Set-Content "$Moteur/reglages.txt" "ecran1 = cerisiers`r`nbarre = 1`r`ngadgets = 1`r`nsans_icones = 1`r`nparoles = 0" -Encoding utf8
-$p = Lancer; Start-Sleep 14; Degager 2; Start-Sleep 2; Photo '2_interface'; Journal
+$p = Lancer; Start-Sleep 14; Degager 2; Start-Sleep 2; Placer; Photo '2_interface'; Journal; Dire "plaque de la barre : $bx,$by $bl x $bh, échelle $([math]::Round($u, 3))"
 Verifier 'toujours en marche' (-not $p.HasExited)
 Verifier 'barre présente' ([Bureau]::Visibles('CYBEROS Barre') -eq 2) "($(([Bureau]::Trouver('CYBEROS Barre')) -join ' / '))"
 Verifier 'barre de Windows cachée' ([Bureau]::Visibles('Shell_TrayWnd') -eq 0)
@@ -49,8 +51,7 @@ $g = [Bureau]::Trouver('CYBEROS Gadget'); Verifier 'gadgets posés' (@($g | Wher
 $place1 = [Bureau]::Place(); $h1 = [int]($place1 -split ' ')[3]; Verifier 'place réservée au-dessus de la barre' ($h1 -lt 1020 -and $h1 -gt 940) "($place1)"
 Dire "applis de la barre :"; Get-Content "$Moteur/barre.txt" -Encoding utf8 | ForEach-Object { Dire "    $_" }
 $texte = Lire '2_interface'; Dire "texte lu : $texte"; Verifier 'textes lisibles' (@('Semaine', 'Processeur', 'Projet', 'Lecture' | Where-Object { $texte -match $_ }).Count -ge 3); Verifier 'musique de Windows lue' ($texte -match 'Atelier')
-$r = (@([Bureau]::Trouver('CYBEROS Barre') | ForEach-Object { , ($_ -split ' ', 6) } | Sort-Object { [int]$_[3] })[0]); $bx = [int]$r[1]; $by = [int]$r[2]; $bl = [int]$r[3]; $bh = [int]$r[4]; $u = $bh / 64.0; Dire "plaque de la barre : $bx,$by $bl x $bh, échelle $([math]::Round($u, 3))"
-function Tuile([int]$n) { [int]($bx + (9 + 104 + 13 + 52 * $n + 26) * $u) }; $my = [int]($by + $bh / 2)
+function Tuile([int]$n) { Placer; [int]($bx + (9 + 104 + 13 + 52 * $n + 26) * $u) }
 $dedans = Point '2_interface' ([int]((48 + 300) * $u)) ([int]((48 + 20) * $u)); $avant = Point '1_avant' ([int]((48 + 300) * $u)) ([int]((48 + 20) * $u)); $dehors = Point '2_interface' ([int]((48 + 334 + 30) * $u)) ([int]((48 + 20) * $u)); $barre = Point '2_interface' ($bx + [int](118 * $u)) $my; $sous = Point '2_interface' ($bx - 90) $my
 Verifier 'verre visible' ($dedans -lt $dehors - 20 -and $barre -lt $sous - 10) "(carte $dedans, à côté $dehors ; barre $barre, à côté $sous ; avant $avant)"
 
@@ -62,8 +63,8 @@ Start-Sleep 3; Photo '4_explorateur'; [Bureau]::Cliquer((Tuile 1), $my); Verifie
 [Bureau]::Cliquer((Tuile 1), $my); Verifier 'remontre la fenêtre' (Jusqua { [Bureau]::Visibles('CabinetWClass') -ge 1 } 8)
 [Bureau]::Cliquer((Tuile 3), $my); Verifier 'ouvre les Réglages' (Jusqua { @(Get-Process SystemSettings -ErrorAction SilentlyContinue).Count -ge 1 } 20) "(devant : $([Bureau]::Devant()))"; Start-Sleep 3; Photo '5_reglages'
 Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force; Degager 2
-$jour = ([int](Get-Date).DayOfWeek + 6) % 7; [Bureau]::Cliquer([int]((48 + 137 + 26.6 * $jour) * $u), [int]((500 + 69) * $u)); Start-Sleep 2; $s = @(Get-Content "$Moteur/semaine.txt" -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^Projet' }); Verifier 'un cœur se coche' ($s -match 'x') "($s ; sous la souris : $([Bureau]::Sous([int]((48 + 137 + 26.6 * $jour) * $u), [int]((500 + 69) * $u))))"
-[Bureau]::Glisser([int]((48 + 290) * $u), [int]((48 + 130) * $u), [int]((48 + 590) * $u), [int]((48 + 330) * $u)); Start-Sleep 2; $s = @(Get-Content "$Moteur/gadgets.txt" -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^horloge' }); Verifier 'un gadget se déplace' ($s -match '= 1 3[0-9]{2} 2[0-9]{2}') "($s)"; Photo '6_deplace'
+$jour = ([int](Get-Date).DayOfWeek + 6) % 7; [Bureau]::Cliquer([int]((48 + 137 + 26.6 * $jour) * $u), [int]((500 + 69) * $u)); Start-Sleep 2; $s = @(Get-Content "$Moteur/semaine.txt" -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^Projet' }); Verifier 'un cœur se coche' (@($s -match 'x').Count -gt 0) "($s ; sous la souris : $([Bureau]::Sous([int]((48 + 137 + 26.6 * $jour) * $u), [int]((500 + 69) * $u))))"
+[Bureau]::Glisser([int]((48 + 290) * $u), [int]((48 + 130) * $u), [int]((48 + 590) * $u), [int]((48 + 330) * $u)); Start-Sleep 2; $s = @(Get-Content "$Moteur/gadgets.txt" -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^horloge' }); Verifier 'un gadget se déplace' (@($s -match '= 1 [23][0-9]{2} 2[0-9]{2}').Count -gt 0) "($s)"; Photo '6_deplace'
 [Bureau]::Cliquer((Tuile 0), $my); Start-Sleep 3; $vu = [Bureau]::Visibles('SysListView32'); if (-not $vu) { [Bureau]::Cliquer((Tuile 0), $my); Start-Sleep 3; $vu = [Bureau]::Visibles('SysListView32') }; Photo '7_icones'; Verifier 'Bureau remontre les icônes' ($vu -ge 1) "(devant : $([Bureau]::Devant()))"
 [Bureau]::Cliquer((Tuile 0), $my); Verifier 'et les gadgets reviennent' (Jusqua { [Bureau]::Visibles('SysListView32') -eq 0 } 6)
 

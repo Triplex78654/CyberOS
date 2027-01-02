@@ -158,7 +158,7 @@ static double suivre_musique(void) {
 }
 static void exemple_musique(void) {
     wchar_t ch[MAX_PATH]; if (!exemple || musique.la) return;
-    musique.la = musique.joue = 1; wcscpy(musique.titre, L"Néon lent"); wcscpy(musique.artiste, L"Atelier 204"); musique.ligne = L"la ville s’endort derrière la vitre"; musique.pos = 74; musique.duree = 221;
+    musique.la = musique.joue = 1; wcscpy(musique.titre, L"Néon lent"); wcscpy(musique.artiste, L"Atelier 204"); if (paroles) musique.ligne = L"la ville s’endort derrière la vitre"; musique.pos = 74; musique.duree = 221;
     chemin(ch, L"%ls\\scenes\\rouge\\fond.jpg", dossier); musique.pochette = petite_image(ch, 200, &musique.pl, &musique.ph);
 }
 static void dessin_musique(Gadget *g) {
