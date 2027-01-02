@@ -31,9 +31,17 @@ Further changes:
 
 `ecarlate` and `etoiles` stay under CC BY-SA, **including our modified versions**: resized files, masks and sky layers. The pictures in `docs/` that show them are shared under CC BY-SA 4.0. Changes made to the originals are listed above. The authors do not endorse this project.
 
-## Font
+## Fonts, icons and the Moon
 
-The mockup asks Google Fonts for [M PLUS Rounded 1c](https://github.com/google/fonts/tree/main/ofl/mplusrounded1c) (Coji Morishita and the M+ Fonts Project, SIL Open Font License 1.1). The font file is not included in this repository.
+| Where | Author | Licence | Changes made |
+|---|---|---|---|
+| `moteur/polices/` | [Host Grotesk](https://github.com/Element-Type/HostGrotesk), The Host Grotesk Project Authors | [SIL Open Font License 1.1](moteur/polices/OFL.txt) | Latin part only, converted to TrueType, names corrected |
+| `moteur/src/traits.h`, `moteur/icones/` | [Phosphor Icons](https://github.com/phosphor-icons/core) | [MIT](licences/Phosphor-MIT.txt) | Shapes converted to curves; the round icons add a coloured background |
+| `moteur/images/lune.jpg` | NASA, file from [CesiumJS](https://github.com/CesiumGS/cesium) (`moonSmall.jpg`) | [Apache 2.0](licences/Apache-2.0.txt) for the CesiumJS copy | None; the engine lights it with the real phase of the day |
+
+The sleeping cat on the bar is an original drawing of this project.
+
+The mockup asks Google Fonts for [M PLUS Rounded 1c](https://github.com/google/fonts/tree/main/ofl/mplusrounded1c) (Coji Morishita and the M+ Fonts Project, SIL Open Font License 1.1). That font file is not included in this repository.
 
 ## Software used, not included
 
@@ -52,4 +60,4 @@ The mockup asks Google Fonts for [M PLUS Rounded 1c](https://github.com/google/f
 
 A built copy of the engine (`cyberos_fond.exe`) contains parts of the MinGW-w64 runtime. Keep [their notices](licences/MinGW-w64-runtime.txt) with it.
 
-If lyrics search is turned on (it is off by default), the music widget asks [lrclib.net](https://lrclib.net).
+If lyrics search is turned on (it is off by default), the music widgets ask [lrclib.net](https://lrclib.net).

@@ -3,7 +3,7 @@
    Il dessine avec Direct3D 11, un écran à la fois, et s'arrête dès que personne ne regarde.
 
    cyberos_fond.exe                       démarre avec reglages.txt
-   cyberos_fond.exe --fenetre             essai dans une simple fenêtre (--agrandie : elle remplit l'écran ; --ecran 2 : sur le deuxième)
+   cyberos_fond.exe --fenetre             essai dans une simple fenêtre (--agrandie : elle remplit l'écran ; --pleine : sans bord ; --ecran 2 : sur le deuxième)
    cyberos_fond.exe --essai 20            tourne 20 secondes, écrit mesures.txt, puis se ferme
    cyberos_fond.exe --scene bus,plage     un fond par écran (écran principal d'abord)
    cyberos_fond.exe --ips 10              10, 15 ou 30 images par seconde (fonds dessinés)
@@ -15,6 +15,7 @@
      .jpg, .png    image fixe : dessinée une fois, puis plus rien
      .jpg animé    la même chose, sortie de l'outil « Animer une image » (dossier animateur) : l'animation est rangée dans le fichier
 
+   cyberos_fond.exe --barre --gadgets     avec la barre en bas des écrans et les gadgets (voir barre.c et gadgets.c ; d'habitude, c'est le menu qui les met)
    cyberos_fond.exe --arret               ferme celui qui tourne */
 #ifndef UNICODE
 #define UNICODE
@@ -37,6 +38,10 @@
 #include <wincodec.h>
 #include <psapi.h>
 #include <dwmapi.h>
+#include <propsys.h>
+#include <propkey.h>
+#include <shlwapi.h>
+#include <iphlpapi.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
@@ -93,7 +98,7 @@ typedef struct {
     wchar_t cle[32];
     Scene *scene;
     IDXGISwapChain1 *chaine;
-    ID3D11RenderTargetView *cible;
+    ID3D11RenderTargetView *cible; ID3D11ShaderResourceView *vue;
     ID3D11Buffer *constantes;
     Constantes c;                                 /* valeurs envoyées à la carte graphique à chaque image */
     double du;                                    /* heure de la prochaine image */
@@ -117,6 +122,7 @@ static ID3D11BlendState *melange;
 static IWICImagingFactory *wic;
 static NOTIFYICONDATAW icone;
 static double temps, vitesse;
+static void fermer_interface(void), fermer_gpu_interface(void);
 typedef struct { ID3D11Query *d, *a, *b; int occupe; } Chrono;
 static Chrono chronos[4]; static double gpu_ms; static int gpu_n;
 
@@ -388,7 +394,7 @@ static void rendre_scene(Scene *s) { if (s && --s->usages <= 0) { s->usages = 0;
 /* ---------- carte graphique ---------- */
 #include "plein.h"
 static void fermer_carte(void) {
-    int i; for (i = 0; i < nb_scenes; i++) { vider_scene(&scenes[i]); scenes[i].usages = 0; }
+    int i; fermer_gpu_interface(); for (i = 0; i < nb_scenes; i++) { vider_scene(&scenes[i]); scenes[i].usages = 0; }
     for (i = 0; i < 4; i++) { LIBERER(chronos[i].d); LIBERER(chronos[i].a); LIBERER(chronos[i].b); chronos[i].occupe = 0; }
     LIBERER(gerant); LIBERER(vs_plein); LIBERER(lissage); LIBERER(trame); LIBERER(melange); if (ctx) { ID3D11DeviceContext_ClearState(ctx); ID3D11DeviceContext_Flush(ctx); } LIBERER(ctx); LIBERER(app);
 }
@@ -409,7 +415,7 @@ static int ouvrir_carte(void) {
         FAILED(hr = ID3D11Device_CreateRasterizerState(app, &r, &trame)) || FAILED(hr = ID3D11Device_CreateBlendState(app, &m, &melange))) { journal(L"Carte graphique inutilisable (%08lx)", hr); fermer_carte(); return 0; }
     return 1;
 }
-static void fermer_ecran(Ecran *e) { LIBERER(e->cible); LIBERER(e->chaine); LIBERER(e->constantes); rendre_scene(e->scene); e->scene = NULL; if (e->fen) { HWND f = e->fen; e->fen = NULL; if (IsWindow(f)) DestroyWindow(f); } }
+static void fermer_ecran(Ecran *e) { LIBERER(e->vue); LIBERER(e->cible); LIBERER(e->chaine); LIBERER(e->constantes); rendre_scene(e->scene); e->scene = NULL; if (e->fen) { HWND f = e->fen; e->fen = NULL; if (IsWindow(f)) DestroyWindow(f); } }
 
 /* le cadrage « remplir » : l'image couvre l'écran sans se déformer */
 static void cadrer(Ecran *e) {
@@ -433,7 +439,7 @@ static int preparer_ecran(Ecran *e) {
     IDXGIDevice *x = NULL; IDXGIAdapter *a = NULL; IDXGIFactory2 *f = NULL; ID3D11Texture2D *t = NULL; HRESULT hr; RECT r; DXGI_SWAP_CHAIN_DESC1 d; double k;
     int i; GetClientRect(e->fen, &r); e->l = max(64, r.right); e->h = max(64, r.bottom);
     if (eco && (k = sqrt(2.1e6 / ((double)e->l * e->h))) < 1) { e->l = (int)(e->l * k); e->h = (int)(e->h * k); }
-    memset(&d, 0, sizeof d); d.Width = e->l; d.Height = e->h; d.Format = DXGI_FORMAT_B8G8R8A8_UNORM; d.SampleDesc.Count = 1; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.BufferCount = 2; d.Scaling = DXGI_SCALING_STRETCH; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD; d.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+    memset(&d, 0, sizeof d); d.Width = e->l; d.Height = e->h; d.Format = DXGI_FORMAT_B8G8R8A8_UNORM; d.SampleDesc.Count = 1; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_SHADER_INPUT; d.BufferCount = 2; d.Scaling = DXGI_SCALING_STRETCH; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD; d.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
     if (SUCCEEDED(hr = ID3D11Device_QueryInterface(app, &IID_IDXGIDevice, (void **)&x)) && SUCCEEDED(hr = IDXGIDevice_GetAdapter(x, &a)) && SUCCEEDED(hr = IDXGIAdapter_GetParent(a, &IID_IDXGIFactory2, (void **)&f))) {
         hr = IDXGIFactory2_CreateSwapChainForHwnd(f, (IUnknown *)app, e->fen, &d, NULL, NULL, &e->chaine);
         if (FAILED(hr)) { d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL; hr = IDXGIFactory2_CreateSwapChainForHwnd(f, (IUnknown *)app, e->fen, &d, NULL, NULL, &e->chaine); }
@@ -441,6 +447,7 @@ static int preparer_ecran(Ecran *e) {
         IDXGIFactory2_MakeWindowAssociation(f, e->fen, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
     }
     if (SUCCEEDED(hr) && SUCCEEDED(hr = IDXGISwapChain1_GetBuffer(e->chaine, 0, &IID_ID3D11Texture2D, (void **)&t))) hr = ID3D11Device_CreateRenderTargetView(app, (ID3D11Resource *)t, NULL, &e->cible);
+    if (SUCCEEDED(hr)) hr = ID3D11Device_CreateShaderResourceView(app, (ID3D11Resource *)t, NULL, &e->vue);
     LIBERER(t); LIBERER(f); LIBERER(a); LIBERER(x);
     if (FAILED(hr)) { journal(L"Écran %d : image refusée (%08lx)", (int)(e - ecrans) + 1, hr); return 0; }
     if ((e->scene = prendre_scene(e->cle, min(e->l, e->h)))) wcscpy(e->cle, e->scene->cle);
@@ -502,7 +509,7 @@ static int placer(void) {
     }
     return nb_ecrans > 0;
 }
-static void retirer(void) { int i; if (ctx) ID3D11DeviceContext_ClearState(ctx); for (i = 0; i < nb_ecrans; i++) fermer_ecran(&ecrans[i]); nb_ecrans = 0; if (ctx) ID3D11DeviceContext_Flush(ctx); if (fen_hote && !mode_fenetre) { HWND f = fen_hote; fen_hote = NULL; if (IsWindow(f)) DestroyWindow(f); } }
+static void retirer(void) { int i; fermer_interface(); if (ctx) ID3D11DeviceContext_ClearState(ctx); for (i = 0; i < nb_ecrans; i++) fermer_ecran(&ecrans[i]); nb_ecrans = 0; if (ctx) ID3D11DeviceContext_Flush(ctx); if (fen_hote && !mode_fenetre) { HWND f = fen_hote; fen_hote = NULL; if (IsWindow(f)) DestroyWindow(f); } }
 
 /* ---------- savoir se taire ---------- */
 static BOOL CALLBACK couvre(HWND h, LPARAM p) {
@@ -538,15 +545,17 @@ static const wchar_t *raison_pause(void) {
 }
 
 /* ---------- réglages et icône près de l'horloge ---------- */
+static void avec_barre(int v), avec_gadgets(int v), avec_paroles(int v), avec_chat(int v), sans_les_icones(int v), a_la_taille(int v);
 static void lire_reglages(void) {
     wchar_t ch[MAX_PATH]; char *d, *l; chemin(ch, L"%ls\\reglages.txt", dossier); if (!(d = lire(ch, NULL))) return;
-    for (l = strtok(d, "\r\n"); l; l = strtok(NULL, "\r\n")) { int i, v; char s[40]; wchar_t w[40] = { 0 }; if (sscanf(l, "ecran%d = %31s", &i, s) == 2 && i >= 1 && i <= MAX_ECRANS) { MultiByteToWideChar(CP_UTF8, 0, s, -1, w, 32); if (nom_valide(w)) wcscpy(choix[i - 1], w); } else if (sscanf(l, "ips = %d", &v) == 1 && v >= 5 && v <= 60) ips = v; else if (sscanf(l, "ips_video = %d", &v) == 1 && v >= 5 && v <= 60) ips_video = v; else if (sscanf(l, "sommeil = %d", &v) == 1 && v >= 0) sommeil = v; else if (sscanf(l, "eco = %d", &v) == 1) eco = !!v; }
+    for (l = strtok(d, "\r\n"); l; l = strtok(NULL, "\r\n")) { int i, v; char s[40]; wchar_t w[40] = { 0 }; if (sscanf(l, "ecran%d = %31s", &i, s) == 2 && i >= 1 && i <= MAX_ECRANS) { MultiByteToWideChar(CP_UTF8, 0, s, -1, w, 32); if (nom_valide(w)) wcscpy(choix[i - 1], w); } else if (sscanf(l, "ips = %d", &v) == 1 && v >= 5 && v <= 60) ips = v; else if (sscanf(l, "barre = %d", &v) == 1) avec_barre(v); else if (sscanf(l, "gadgets = %d", &v) == 1) avec_gadgets(v); else if (sscanf(l, "taille = %d", &v) == 1) a_la_taille(v); else if (sscanf(l, "paroles = %d", &v) == 1) avec_paroles(v); else if (sscanf(l, "chat = %d", &v) == 1) avec_chat(v); else if (sscanf(l, "sans_icones = %d", &v) == 1) sans_les_icones(v); else if (sscanf(l, "ips_video = %d", &v) == 1 && v >= 5 && v <= 60) ips_video = v; else if (sscanf(l, "sommeil = %d", &v) == 1 && v >= 0) sommeil = v; else if (sscanf(l, "eco = %d", &v) == 1) eco = !!v; }
     HeapFree(GetProcessHeap(), 0, d);
 }
+static int barre_voulue(void), gadgets_voulus(void), taille_voulue(void), paroles_voulues(void), chat_voulu(void), icones_cachees(void);
 static void garder_reglages(void) {
-    wchar_t ch[MAX_PATH]; char t[600]; int i, n = 0; HANDLE h; DWORD e; if (mode_fenetre || essai) return;
+    wchar_t ch[MAX_PATH]; char t[900]; int i, n = 0; HANDLE h; DWORD e; if (mode_fenetre || essai) return;
     n += sprintf(t + n, "# Réglages de CYBEROS Fond. Un fond par écran, écran principal d'abord.\r\n"); for (i = 0; i < MAX_ECRANS; i++) if (choix[i][0]) n += sprintf(t + n, "ecran%d = %ls\r\n", i + 1, choix[i]);
-    n += sprintf(t + n, "ips = %d\r\nips_video = %d\r\nsommeil = %d\r\neco = %d\r\n", ips, ips_video, sommeil, eco);
+    n += sprintf(t + n, "ips = %d\r\nips_video = %d\r\nsommeil = %d\r\neco = %d\r\nbarre = %d\r\ngadgets = %d\r\ntaille = %d\r\nparoles = %d\r\nchat = %d\r\nsans_icones = %d\r\n", ips, ips_video, sommeil, eco, barre_voulue(), gadgets_voulus(), taille_voulue(), paroles_voulues(), chat_voulu(), icones_cachees());
     chemin(ch, L"%ls\\reglages.txt", dossier); h = CreateFileW(ch, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { WriteFile(h, t, n, &e, NULL); CloseHandle(h); }
 }
 static void changer(int ec, const wchar_t *cle) { Ecran *e = &ecrans[ec]; Scene *a = e->scene, *n; if (!(n = prendre_scene(cle, min(e->l, e->h)))) return; e->scene = n; rendre_scene(a); wcscpy(e->cle, cle); cadrer(e); peindre = 1;
@@ -594,27 +603,52 @@ static void montrer_fichier(int ec, const wchar_t *fichier) {
     if (!avant && films_connus) { for (k = 0; k < nb_ecrans; k++) wcscpy(choix[k], ecrans[k].cle); wcscpy(choix[ec], attendu); garder_reglages(); refaire = 3; }      /* première vidéo : rouvrir la carte graphique avec le décodage, puis l'afficher */
     else { changer(ec, attendu); verifier_ajout(); }
 }
+#include "encre.c"
+#include "verre.c"
+#include "barre.c"
+#include "musique.c"
+#include "gadgets.c"
+static void avec_barre(int v) { barre = v != 0; }
+static void avec_gadgets(int v) { gadgets = v != 0; }
+static void avec_paroles(int v) { paroles = v != 0; }
+static void avec_chat(int v) { chat = v != 0; }
+static void sans_les_icones(int v) { sans_icones = v != 0; }
+static int icones_cachees(void) { return sans_icones; }
+static int paroles_voulues(void) { return paroles; }
+static int chat_voulu(void) { return chat; }
+static void a_la_taille(int v) { taille_interface = max(70, min(400, v)); }
+static int barre_voulue(void) { return barre; }
+static int gadgets_voulus(void) { return gadgets; }
+static int taille_voulue(void) { return taille_interface; }
 static void menu(HWND f) {
-    HMENU m = CreatePopupMenu(), s; POINT p; int i, j, r, avant = films_connus; wchar_t t[MAX_PATH]; static const int V[] = { 10, 15, 30 };
+    HMENU m = CreatePopupMenu(), s; POINT p; int i, j, r, avant = films_connus; wchar_t t[MAX_PATH]; static const int V[] = { 10, 15, 30 }, TAILLES[] = { 85, 100, 115, 130 };
     lister_mes_fonds();
     for (i = 0; i < nb_ecrans; i++) { s = CreatePopupMenu(); for (j = 0; j < nb_scenes; j++) { if (j && scenes[j].genre && !scenes[j - 1].genre) AppendMenuW(s, MF_SEPARATOR, 0, NULL); AppendMenuW(s, MF_STRING | (wcscmp(scenes[j].cle, ecrans[i].cle) ? 0 : MF_CHECKED), 1000 + i * 100 + j, scenes[j].nom); } AppendMenuW(s, MF_SEPARATOR, 0, NULL); AppendMenuW(s, MF_STRING, 1000 + i * 100 + AJOUTER, L"Ajouter un fond…"); _snwprintf(t, 119, L"Fond de l’écran %d (%d x %d)", i + 1, (int)(ecrans[i].r.right - ecrans[i].r.left), (int)(ecrans[i].r.bottom - ecrans[i].r.top)); AppendMenuW(m, MF_POPUP, (UINT_PTR)s, t); }
     AppendMenuW(m, MF_STRING, 24, L"Ouvrir le dossier de mes fonds"); chemin(t, L"%ls\\animateur\\index.html", dossier); if (GetFileAttributesW(t) != INVALID_FILE_ATTRIBUTES) AppendMenuW(m, MF_STRING, 25, L"Animer une image");
     s = CreatePopupMenu(); for (i = 0; i < 3; i++) { _snwprintf(t, 119, L"Fonds dessinés : %d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips == V[i] ? MF_CHECKED : 0), 10 + i, t); } AppendMenuW(s, MF_SEPARATOR, 0, NULL); for (i = 1; i < 3; i++) { _snwprintf(t, 119, L"Vidéos : %d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips_video == V[i] ? MF_CHECKED : 0), 13 + i, t); } AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Fluidité");
+    s = CreatePopupMenu(); AppendMenuW(s, MF_STRING | (barre ? MF_CHECKED : 0), 26, L"Barre CYBEROS à la place de celle de Windows"); AppendMenuW(s, MF_STRING | (gadgets ? MF_CHECKED : 0), 27, L"Gadgets sur le bureau"); AppendMenuW(s, MF_STRING | (sans_icones ? MF_CHECKED : 0), 30, L"Cacher les icônes du bureau"); AppendMenuW(s, MF_STRING | (chat ? MF_CHECKED : 0), 28, L"Chat sur la barre"); AppendMenuW(s, MF_STRING | (paroles ? MF_CHECKED : 0), 29, L"Paroles des chansons (par LRCLIB)");
+    AppendMenuW(s, MF_SEPARATOR, 0, NULL); for (i = 0; i < 4; i++) { _snwprintf(t, 119, L"Taille : %d %%", TAILLES[i]); AppendMenuW(s, MF_STRING | (taille_interface == TAILLES[i] ? MF_CHECKED : 0), 31 + i, t); } AppendMenuW(s, MF_SEPARATOR, 0, NULL);
+    for (i = 0; i < NB_GADGETS; i++) AppendMenuW(s, MF_STRING | (cartes[i].montre ? MF_CHECKED : 0) | (gadgets ? 0 : MF_GRAYED), 100 + i, cartes[i].nom);
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Barre et gadgets");
     AppendMenuW(m, MF_STRING | (eco ? MF_CHECKED : 0), 20, L"Image allégée sur les grands écrans"); AppendMenuW(m, MF_STRING | (sommeil ? MF_CHECKED : 0), 21, L"S’endormir après 2 minutes"); AppendMenuW(m, MF_STRING | (pause_voulue ? MF_CHECKED : 0), 22, L"Pause"); AppendMenuW(m, MF_SEPARATOR, 0, NULL); AppendMenuW(m, MF_STRING, 23, L"Quitter");
     GetCursorPos(&p); SetForegroundWindow(f); r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, f, NULL); PostMessageW(f, WM_NULL, 0, 0); DestroyMenu(m);
-    if (r >= 1000) { i = (r - 1000) / 100; j = (r - 1000) % 100; if (j == AJOUTER) ajouter(i); else if (i < nb_ecrans && j < nb_scenes) changer(i, scenes[j].cle); }
+    if (r >= 1000) { i = (r - 1000) / 100; j = (r - 1000) % 100; if (j == AJOUTER) ajouter(i); else if (i < nb_ecrans && j < nb_scenes) { changer(i, scenes[j].cle); photos_lues = 0; cartes[PHOTOS].sale = 1; } }
+    else if (r >= 100 && r < 100 + NB_GADGETS) { cartes[r - 100].montre ^= 1; garder_gadgets(); ranger_souris(&cartes[r - 100]); cartes[r - 100].sale = 1; a_voir |= 1; if (cartes[MUSIQUE].montre || cartes[ENCOCHE].montre) ouvrir_musique(); }
     else if (r >= 10 && r < 13) ips = V[r - 10]; else if (r == 14 || r == 15) ips_video = V[r - 13];
     else if (r == 25) { chemin(t, L"%ls\\animateur\\index.html", dossier); ShellExecuteW(NULL, L"open", t, NULL, NULL, SW_SHOWNORMAL); }
     else if (r == 24) { chemin(t, L"%ls\\mes-fonds", dossier); CreateDirectoryW(t, NULL); ShellExecuteW(NULL, L"open", t, NULL, NULL, SW_SHOWNORMAL); }
-    else if (r == 20) { eco = !eco; refaire = 1; } else if (r == 21) sommeil = sommeil ? 0 : 120; else if (r == 22) pause_voulue = !pause_voulue; else if (r == 23) PostQuitMessage(0);
-    if (r && r < 22) garder_reglages();
+    else if (r == 20) { eco = !eco; refaire = 1; } else if (r == 21) sommeil = sommeil ? 0 : 120; else if (r == 22) pause_voulue = !pause_voulue; else if (r == 23) PostQuitMessage(0); else if (r >= 26 && r < 35) { fermer_interface(); if (r == 26) barre = !barre; else if (r == 27) gadgets = !gadgets; else if (r == 28) chat = !chat; else if (r == 29) paroles = !paroles; else if (r == 30) sans_icones = !sans_icones; else taille_interface = TAILLES[r - 31]; ouvrir_interface(); peindre = 1; }
+    if (r && (r < 22 || (r >= 26 && r < 35))) garder_reglages();
     if (!avant && films_connus) refaire = 3;      /* première vidéo : il faut rouvrir la carte graphique avec le décodage */
 }
 static LRESULT CALLBACK fenetre(HWND f, UINT m, WPARAM w, LPARAM l) {
     if (f == fen_base) {
+        if (m == msg_coque && msg_coque) { inventaire_du = 1; return 0; }      /* une fenêtre s'ouvre, se ferme ou passe devant */
         if (m == msg_barre && msg_barre) { if (icone.cbSize) Shell_NotifyIconW(NIM_ADD, &icone); refaire = 2; return 0; }
         switch (m) {
         case WM_ICONE: if (LOWORD(l) == WM_RBUTTONUP || LOWORD(l) == WM_LBUTTONUP || LOWORD(l) == WM_CONTEXTMENU) menu(f); return 0;
+        case WM_MUSIQUE: recevoir_musique(); return 0;
+        case WM_APPBARRE: prevenir(L"Windows n’a pas pu ouvrir cette appli. Vérifie sa ligne dans barre.txt."); return 0;
         case WM_FERMER: case WM_CLOSE: PostQuitMessage(0); return 0;
         case WM_AJOUT: if (l) { montrer_fichier((int)w, (wchar_t *)l); HeapFree(GetProcessHeap(), 0, (void *)l); } return 0;
         case WM_ENDSESSION: if (w) PostQuitMessage(0); return 0;
@@ -623,6 +657,7 @@ static LRESULT CALLBACK fenetre(HWND f, UINT m, WPARAM w, LPARAM l) {
         }
     }
     if (f == fen_essai && m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    if (f == fen_essai && m == WM_MOUSEMOVE) { survoler_essai((short)LOWORD(l), (short)HIWORD(l)); return 0; }      /* dans la fenêtre d'essai, la barre réagit aussi */
     if (m == WM_NCHITTEST && f != fen_essai && f != fen_base) return HTTRANSPARENT;
     if (m == WM_ERASEBKGND) return 1;
     return DefWindowProcW(f, m, w, l);
@@ -646,12 +681,12 @@ static void ecrire_mesures(double duree, int images, double cpu) {
 
 /* ---------- boucle ---------- */
 int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
-    int n, i, arret = 0, images = 0, tour = 0, trim = 0, chauffe, code = 0; LPWSTR *a = CommandLineToArgvW(GetCommandLineW(), &n); WNDCLASSW c; HANDLE verrou = NULL, minuteur; MSG m; double der, debut, cpu0 = 0, suivante, verif = 0; const wchar_t *dort = NULL; HPOWERNOTIFY pn = NULL; (void)av; (void)cmd; (void)mont;
+    int n, i, arret = 0, garde = 0, images = 0, tour = 0, trim = 0, chauffe, code = 0; LPWSTR *a = CommandLineToArgvW(GetCommandLineW(), &n); WNDCLASSW c; HANDLE verrou = NULL, minuteur; MSG m; double der, debut, cpu0 = 0, suivante, verif = 0, apres; const wchar_t *dort = NULL; HPOWERNOTIFY pn = NULL; (void)av; (void)cmd; (void)mont;
     GetModuleFileNameW(NULL, dossier, MAX_PATH - 1); *wcsrchr(dossier, L'\\') = 0;
     { typedef BOOL (WINAPI *F)(HANDLE); F f = (F)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"); if (f) f((HANDLE)DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
     lire_reglages();
     for (i = 1; i < n; i++) {
-        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--agrandie")) agrandie = 1; else if (!wcscmp(a[i], L"--ecran") && i + 1 < n) ecran_essai = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--eco")) eco = 1;
+        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--barre")) barre = barre_essai = 1; else if (!wcscmp(a[i], L"--gadgets")) gadgets = 1; else if (!wcscmp(a[i], L"--exemple")) gadgets = exemple = 1; else if (!wcscmp(a[i], L"--taille") && i + 1 < n) a_la_taille(_wtoi(a[++i])); else if (!wcscmp(a[i], L"--garde") && i + 1 < n) garde = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--agrandie")) agrandie = 1; else if (!wcscmp(a[i], L"--pleine")) agrandie = 2; else if (!wcscmp(a[i], L"--ecran") && i + 1 < n) ecran_essai = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--eco")) eco = 1;
         /* jamais « ++i » dans max() ou min() : ce sont des macros, qui l'évalueraient deux fois */
         else if (!wcscmp(a[i], L"--essai") && i + 1 < n) { int v = _wtoi(a[++i]); essai = v < 2 ? 2 : v; }
         else if (!wcscmp(a[i], L"--ips") && i + 1 < n) { int v = _wtoi(a[++i]); if (v >= 5 && v <= 60) ips = v; }
@@ -659,6 +694,7 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
         else if (!wcscmp(a[i], L"--scene") && i + 1 < n) { int k = 0; wchar_t *s = a[++i], *v; for (; s && k < MAX_ECRANS; s = v, k++) { if ((v = wcschr(s, L','))) *v++ = 0; if (nom_valide(s)) wcscpy(choix[k], s); } }
     }
     LocalFree(a);
+    if (garde) { HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)garde); if (h) { SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1); WaitForSingleObject(h, INFINITE); CloseHandle(h); } Sleep(300); barre_windows(1); icones_bureau(1); return 0; }
     if (arret) { HWND f = NULL; while ((f = FindWindowExW(NULL, f, L"CYBEROS Fond base", NULL))) PostMessageW(f, WM_FERMER, 0, 0); return 0; }
     /* l'essai en fenêtre ne prend pas le verrou : il n'empêche pas le vrai fond de démarrer */
     if (!mode_fenetre) { verrou = CreateMutexW(NULL, TRUE, L"Local\\CYBEROS_Fond"); if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(verrou); return 0; } }
@@ -670,10 +706,11 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
         int x = 0, y = 0, k = 1;      /* l'écran principal est le premier, comme dans le menu */
         EnumDisplayMonitors(NULL, NULL, ajouter_ecran, 0);
         for (i = 0; i < nb_ecrans; i++) if (ecrans[i].principal ? ecran_essai == 1 : ecran_essai == ++k) { x = ecrans[i].r.left; y = ecrans[i].r.top; }
-        fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, x + 40, y + 40, 1296, 759, NULL, NULL, in, NULL); if (agrandie) ShowWindow(fen_essai, SW_SHOWMAXIMIZED);
+        fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", (agrandie == 2 ? WS_POPUP : WS_OVERLAPPEDWINDOW) | WS_VISIBLE | WS_CLIPCHILDREN, agrandie == 2 ? x : x + 40, agrandie == 2 ? y : y + 40, agrandie == 2 ? GetSystemMetrics(SM_CXSCREEN) : 1296, agrandie == 2 ? GetSystemMetrics(SM_CYSCREEN) : 759, NULL, NULL, in, NULL); if (agrandie == 1) ShowWindow(fen_essai, SW_SHOWMAXIMIZED);
     }
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (!ouvrir_carte() || !placer()) { journal(L"Impossible de démarrer, je me ferme"); retirer(); fermer_carte(); return 3; }
+    ouvrir_interface();
     if (!mode_fenetre && !essai) {
         pn = RegisterPowerSettingNotification(fen_base, &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
         icone.cbSize = sizeof icone; icone.hWnd = fen_base; icone.uID = 1; icone.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP; icone.uCallbackMessage = WM_ICONE; icone.hIcon = LoadIconW(in, MAKEINTRESOURCEW(1)); if (!icone.hIcon) icone.hIcon = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION); wcscpy(icone.szTip, NOM); Shell_NotifyIconW(NIM_ADD, &icone);
@@ -692,31 +729,36 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
                 muet = 1; Sleep(2000); refaire = 2; continue;
             }
             if (muet) { muet = 0; journal(L"De nouveau en place"); }
+            ouvrir_interface();
             verif = 0; peindre = 1; verifier_ajout();
         }
         t = horloge();
         if (t - verif > (dort ? .6 : 1.0)) { const wchar_t *r = raison_pause(); verif = t; if ((r && !dort) || (!r && dort)) journal(r ? L"Pause : %ls" : L"Reprise", r); dort = r; if (!r) trim = 0; }
         /* un message réveille l'attente avant l'heure : on ne dessine pas pour autant, sinon la cadence s'emballe */
-        if (!peindre && t < suivante - .001) {
-            q.QuadPart = -(LONGLONG)((suivante - t) * 1e7);
+        apres = interface_tour(t, dort != NULL);                                 /* les barres ont leur propre rythme : la souris, l'heure, les fenêtres qui s'ouvrent */
+        if (!peindre && !a_voir && t < suivante - .001) {
+            q.QuadPart = -(LONGLONG)(max(.0005, min(suivante, apres) - t) * 1e7);
             SetWaitableTimer(minuteur, &q, 0, NULL, NULL, FALSE); MsgWaitForMultipleObjects(1, &minuteur, FALSE, 2000, QS_ALLINPUT); continue;
         }
         if (dort) vitesse = 0; else vitesse += (1 - vitesse) * min(1, (t - der) * 3.5);
         temps = fmod(temps + min(.2, t - der) * vitesse, 3600); der = t;
-        if (!dort || peindre) {                                 /* en pause : une seule image après un changement, pour ne pas rester noir */
+        if (!dort || peindre || a_voir) {                                 /* en pause : une seule image après un changement, pour ne pas rester noir */
             int k = essai ? tour % 4 : -1, vus = 0; if (k >= 0) chrono_lire(k); if (k >= 0 && !chronos[k].occupe) chrono_debut(k); else k = -1;
             for (i = 0; i < nb_scenes; i++) if (scenes[i].film) scenes[i].film->neuf = -1;
             for (i = 0; i < nb_ecrans; i++) {                   /* chaque écran a sa cadence : celle de sa vidéo, ou celle des fonds dessinés */
                 Ecran *e = &ecrans[i]; Film *f = e->scene ? e->scene->film : NULL; pas = periode(e); e->montrer = 0;
-                if (!peindre && (e->cache || t < e->du - .002)) continue;
-                if (!peindre && e->scene && e->scene->genre == 3) { e->du = t + 60; continue; }      /* image fixe : rien à refaire */
-                e->du += pas; if (e->du < t || e->du > t + 2 * pas) e->du = t + pas;
-                if (f) { if (f->neuf < 0) { f->neuf = avancer(e->scene, f->der > 0 && !dort ? min(.2, t - f->der) * vitesse : 0); f->der = t; } if (!f->neuf && !peindre) continue; }
+                if (!peindre && !(a_voir >> i & 1)) {
+                    if (e->cache || t < e->du - .002) continue;
+                    if (e->scene && e->scene->genre == 3) { e->du = t + 60; continue; }      /* image fixe : rien à refaire */
+                }
+                if (t >= e->du - .002) { e->du += pas; if (e->du < t || e->du > t + 2 * pas) e->du = t + pas; }
+                if (f) { if (f->neuf < 0) { f->neuf = avancer(e->scene, f->der > 0 && !dort ? min(.2, t - f->der) * vitesse : 0); f->der = t; } if (!f->neuf && !peindre && !(a_voir >> i & 1)) continue; }
                 dessiner(e); e->montrer = 1;
+                peindre_interface(e, t, peindre);
             }
             if (k >= 0) chrono_fin(k);
             for (i = 0; i < nb_ecrans; i++) if (ecrans[i].montrer) { IDXGISwapChain1_Present(ecrans[i].chaine, vus ? 0 : 1, 0); vus++; }
-            peindre = 0; images += !!vus; tour++;
+            peindre = a_voir = 0; images += !!vus; tour++;
             suivante = t + 1; for (i = 0; i < nb_ecrans; i++) if (!ecrans[i].cache && ecrans[i].du < suivante) suivante = ecrans[i].du;
             if (chauffe && horloge() - debut >= 1) { chauffe = 0; debut = horloge(); cpu0 = cpu_s(); images = 0; gpu_ms = 0; gpu_n = 0; }   /* la première seconde ne compte pas */
             else if (essai && !chauffe && horloge() - debut >= essai) { ecrire_mesures(horloge() - debut, images, cpu_s() - cpu0); break; }
