@@ -48,6 +48,9 @@ poser(M + 'Policies\\Microsoft\\Dsh', 'AllowNewsAndInterests', 'DWord', 0, 1, 'w
 poser(M + CV + 'Communications', 'ConfigureChatAutoInstall', 'DWord', 0, 1, 'Teams installé tout seul')
 for n in ('ContentDeliveryAllowed', 'FeatureManagementEnabled', 'PreInstalledAppsEverEnabled', 'SubscribedContentEnabled', 'SubscribedContent-338387Enabled', 'RotatingLockScreenEnabled'):
     poser(S + CV + 'ContentDeliveryManager', n, 'DWord', 0, 1, 'publicités et suggestions')
+poser(M + 'Policies\\Microsoft\\Windows\\Windows Search', 'EnableDynamicContentInWSB', 'DWord', 0, 1, 'images et actualités dans la recherche')
+poser(S + CV + 'SearchSettings', 'IsDynamicSearchBoxEnabled', 'DWord', 0, 1, 'images et actualités dans la recherche')
+poser(S + CV + 'CrossDeviceResume\\Configuration', 'IsResumeAllowed', 'DWord', 0, 1, 'reprise des applis du téléphone')
 # --- réglages de jeu, tous prévus par Windows
 poser('HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', 'HwSchMode', 'DWord', 2, 2, 'la carte graphique organise elle-même son travail, si le pilote le permet')
 poser(S + 'Microsoft\\DirectX\\UserGpuPreferences', 'DirectXUserGlobalSettings', 'String', 'VRROptimizeEnable=1;SwapEffectUpgradeEnable=1;', 2, 'moins de latence pour les jeux fenêtrés')
@@ -63,11 +66,14 @@ poser(S + CV + 'Explorer\\Serialize', 'WaitForIdleState', 'DWord', 0, 2, 'progra
 poser('HKCU\\Control Panel\\Desktop', 'MenuShowDelay', 'String', '60', 2, 'menus ouverts plus vite')
 poser(S + 'Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell', 'FolderType', 'String', 'NotSpecified', 2, 'gros dossiers ouverts sans analyse')
 poser(S + CV + 'Explorer\\Advanced', 'LaunchTo', 'DWord', 1, 2, 'l’explorateur s’ouvre sur Ce PC')
+poser(M + CV + 'CapabilityAccessManager\\ConsentStore\\location', 'Value', 'String', 'Deny', 2, 'localisation coupée (Réglages > Confidentialité pour la remettre)')
 # --- veille prolongée et démarrage rapide : un vrai démarrage propre à chaque fois, et plusieurs Go rendus
 poser('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power', 'HiberbootEnabled', 'DWord', 0, 2, 'vrai démarrage à chaque fois')
+poser(M + 'Policies\\Microsoft\\Windows\\Task Scheduler\\Maintenance', 'WakeUp', 'DWord', 0, 2, 'le PC en veille ne se réveille plus la nuit pour l’entretien')
 # --- maximum : ce qui se paie par une fonction en moins
+poser(M + 'Policies\\Microsoft\\Windows\\System', 'EnableCdp', 'DWord', 0, 3, 'liens avec le téléphone et les autres appareils, partage de proximité')
 poser('HKLM\\SYSTEM\\CurrentControlSet\\Control', 'SvcHostSplitThresholdInKB', 'DWord', 0x08000000, 3, 'services regroupés : beaucoup moins de programmes ouverts')
-poser(M + 'Policies\\Microsoft\\Windows\\Windows Search', 'DisableSearch', 'DWord', 1, 3, 'panneau de recherche de Windows, remplacé par celui de CyberOS')
+poser(M + 'Policies\\Microsoft\\Windows\\Windows Search', 'DisableSearch', 'DWord', 1, 3, 'panneau de recherche de Windows en moins (la liste des applis du menu Démarrer reste)')
 
 GARDER = {
  'Microsoft.WindowsStore': 'Store', 'Microsoft.StorePurchaseApp': 'achats du Store', 'Microsoft.DesktopAppInstaller': 'winget', 'Microsoft.SecHealthUI': 'Sécurité Windows', 'Microsoft.GamingApp': 'appli Xbox et Game Pass', 'Microsoft.Xbox.TCUI': 'Xbox', 'Microsoft.XboxGamingOverlay': 'Game Bar',
@@ -86,10 +92,20 @@ T = '\\Microsoft\\Windows\\'
 taches = [dict(chemin=t['chemin'], nom=t['nom'], niveau=2, pourquoi=t['role']) for t in n2['taches']]
 taches += [dict(chemin=T + 'Application Experience\\', nom=n, niveau=1, pourquoi='inventaire envoyé à Microsoft') for n in ('Microsoft Compatibility Appraiser', 'Microsoft Compatibility Appraiser Exp')]
 taches += [dict(chemin=T + 'Customer Experience Improvement Program\\', nom=n, niveau=1, pourquoi='statistiques d’utilisation') for n in ('Consolidator', 'UsbCeip')]
+services += [dict(nom='InventorySvc', demarrage=3, niveau=2, parUtilisateur=False, pourquoi='Inventaire des applis et du matériel : seulement si Windows le demande', perte='Rien')]
 taches += [dict(chemin=T + 'DiskDiagnostic\\', nom='Microsoft-Windows-DiskDiagnosticDataCollector', niveau=1, pourquoi='statistiques des disques')]
 
-d = dict(version='1.0', niveaux={'1': 'publicités, applis et collecte', '2': 'services, tâches et réglages de jeu', '3': 'maximum : se paie par une fonction en moins'},
-         applis=dict(garder=GARDER, retirer=RETIRER), installationsSurprises=['OutlookUpdate', 'DevHomeUpdate'], machine=machine, session=session, services=services, taches=taches,
+# --- tâches relevées dans un Windows d'origine, qui envoient des statistiques, réclament un avis ou analysent pour rien
+for c, n, q in (('Flighting\\FeatureConfig\\', 'BootstrapUsageDataReporting', 'statistiques d’utilisation'), ('Flighting\\FeatureConfig\\', 'GovernedFeatureUsageProcessing', 'statistiques d’utilisation'), ('Flighting\\FeatureConfig\\', 'UsageDataReceiver', 'statistiques d’utilisation'),
+                ('Sustainability\\', 'SustainabilityTelemetry', 'statistiques d’énergie'), ('Sustainability\\', 'PowerGridForecastTask', 'prévisions du réseau électrique téléchargées'), ('UsageAndQualityInsights\\', 'UsageAndQualityInsights-MaintenanceTask', 'statistiques d’utilisation'),
+                ('PerformanceTrace\\', 'ShowFeedbackToast', 'demandes d’avis'), ('PerformanceTrace\\', 'WhesvcToast', 'demandes d’avis'), ('PI\\', 'Sqm-Tasks', 'statistiques sur la puce TPM et le démarrage'), ('Autochk\\', 'Proxy', 'statistiques sur les contrôles du disque'),
+                ('DiskFootprint\\', 'Diagnostics', 'statistiques sur la place du disque'), ('Power Efficiency Diagnostics\\', 'AnalyzeSystem', 'analyse de l’énergie, pour un rapport que personne ne lit'), ('Windows Error Reporting\\', 'QueueReporting', 'envoi des rapports de plantage'),
+                ('AccountHealth\\', 'RecoverabilityToastTask', 'rappels pour compléter le compte Microsoft'), ('AppListBackup\\', 'Backup', 'liste des applis envoyée dans le nuage'), ('AppListBackup\\', 'BackupNonMaintenance', 'liste des applis envoyée dans le nuage')):
+    taches.append(dict(chemin=T + c, nom=n, niveau=2, pourquoi=q))
+assert len({(x['chemin'] + x['nom']).lower() for x in taches}) == len(taches)
+
+d = dict(version='1.2', niveaux={'1': 'publicités, applis et collecte', '2': 'services, tâches et réglages de jeu', '3': 'maximum : se paie par une fonction en moins'},
+         applis=dict(garder=GARDER, retirer=RETIRER), installationsSurprises=['OutlookUpdate', 'DevHomeUpdate', 'CrossDeviceUpdate', 'MS_Teams', 'ChatAutoInstall'], machine=machine, session=session, services=services, taches=taches,
          interdits=re.search(r"\$INTERDIT = '(.*?)'", (R / 'niveau2.ps1').read_text(encoding='utf-8-sig')).group(1))
 l = lambda x: json.dumps(x, ensure_ascii=False)
 t = '{\n "version": ' + l(d['version']) + ',\n "niveaux": ' + l(d['niveaux']) + ',\n "interdits": ' + l(d['interdits']) + ',\n "installationsSurprises": ' + l(d['installationsSurprises']) + ',\n "applis": {\n  "garder": ' + l(GARDER) + ',\n  "retirer": ' + l(RETIRER) + '\n },\n'

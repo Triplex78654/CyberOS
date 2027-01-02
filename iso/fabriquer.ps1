@@ -16,6 +16,7 @@ function Ajouts([string]$vers) {
   # Ce que l'ISO gagne : autounattend.xml, et un dossier que Windows copie dans C:\CYBEROS pendant l'installation
   $cible = Join-Path $vers '$OEM$/$1/CYBEROS/installation'; New-Item -ItemType Directory -Force $cible | Out-Null
   Copy-Item (Join-Path $ici 'installation/*') $cible -Recurse -Force; Set-Content (Join-Path $cible 'niveau.txt') $Niveau -Encoding ascii
+  $m = @((Join-Path $ici '../mesure_jeu'), (Join-Path $ici 'mesure')) | Where-Object { Test-Path (Join-Path $_ 'mesurer_jeu.ps1') } | Select-Object -First 1; if ($m) { $q = Join-Path $vers '$OEM$/$1/CYBEROS/mesure'; New-Item -ItemType Directory -Force $q | Out-Null; Get-ChildItem $m -File | Copy-Item -Destination $q }
   $x = [IO.File]::ReadAllText((Join-Path $ici 'autounattend.xml')); $e = [Security.SecurityElement]
   $disque = ''; $session = ''; $comptes = ''; $apres = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\CYBEROS\installation\session.ps1'
   if ($MachineJetable) {

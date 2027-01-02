@@ -3,8 +3,12 @@
 name: ISO
 on:
   workflow_dispatch:
+    inputs:
+      niveaux:
+        description: Niveaux à essayer
+        default: '["origine","cyberos","maximum"]'
   push:
-    paths: ['iso/**', '.github/workflows/iso.yml']
+    paths: ['iso/**', 'jeu/jeu.c', '.github/workflows/iso.yml']
 permissions:
   contents: read
   statuses: write
@@ -19,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        niveau: [origine, cyberos, maximum]
+        niveau: ${{ fromJSON(inputs.niveaux || '["origine","cyberos","maximum"]') }}
     steps:
       - uses: actions/checkout@v7
       - name: Vérifier les scripts
@@ -34,8 +38,8 @@ jobs:
           P='-o Acquire::http::Timeout=20 -o Acquire::Retries=4 -o DPkg::Lock::Timeout=60'; for i in 1 2 3; do sudo timeout 120 apt-get $P update -qq && break; done
           for i in 1 2 3; do sudo timeout 240 apt-get $P install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf swtpm swtpm-tools genisoimage socat tesseract-ocr tesseract-ocr-fra imagemagick gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 >/dev/null && break; done
           ls /usr/share/OVMF; ls -la /dev/kvm; df -h . | tail -1; grep -m1 'model name' /proc/cpuinfo
-      - name: Fabriquer l'outil de mesure
-        run: cd iso/outils && x86_64-w64-mingw32-gcc -std=c11 -O2 -s -municode -o releve.exe releve.c -ladvapi32 -liphlpapi -lwinmm -lntdll -lpsapi && ls -la releve.exe
+      - name: Fabriquer le mode jeu et l'outil de mesure
+        run: ./jeu/construire.sh && cp jeu/cyberos_jeu.exe iso/installation/; cd iso/outils && x86_64-w64-mingw32-gcc -std=c11 -O2 -s -municode -o releve.exe releve.c -ladvapi32 -liphlpapi -lwinmm -lntdll -lpsapi && ls -la releve.exe
       - name: Télécharger l'ISO officielle chez Microsoft
         run: ./iso/essai/iso_officielle.sh officielle.iso
       - name: Fabriquer l'ISO
