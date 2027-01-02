@@ -610,7 +610,7 @@ static void montrer_fichier(int ec, const wchar_t *fichier) {
 #include "musique.c"
 #include "gadgets.c"
 static void avec_barre(int v) { barre = v != 0; }
-static void avec_gadgets(int v) { gadgets = v != 0; }
+static void avec_gadgets(int v) { gadgets = max(0, min(v, MAX_ECRANS)); }
 static void avec_paroles(int v) { paroles = v != 0; }
 static void avec_chat(int v) { chat = v != 0; }
 static void sans_les_icones(int v) { sans_icones = v != 0; }
@@ -627,7 +627,7 @@ static void menu(HWND f) {
     for (i = 0; i < nb_ecrans; i++) { s = CreatePopupMenu(); for (j = 0; j < nb_scenes; j++) { if (j && scenes[j].genre && !scenes[j - 1].genre) AppendMenuW(s, MF_SEPARATOR, 0, NULL); AppendMenuW(s, MF_STRING | (wcscmp(scenes[j].cle, ecrans[i].cle) ? 0 : MF_CHECKED), 1000 + i * 100 + j, scenes[j].nom); } AppendMenuW(s, MF_SEPARATOR, 0, NULL); AppendMenuW(s, MF_STRING, 1000 + i * 100 + AJOUTER, L"Ajouter un fond…"); _snwprintf(t, 119, L"Fond de l’écran %d (%d x %d)", i + 1, (int)(ecrans[i].r.right - ecrans[i].r.left), (int)(ecrans[i].r.bottom - ecrans[i].r.top)); AppendMenuW(m, MF_POPUP, (UINT_PTR)s, t); }
     AppendMenuW(m, MF_STRING, 24, L"Ouvrir le dossier de mes fonds"); chemin(t, L"%ls\\animateur\\index.html", dossier); if (GetFileAttributesW(t) != INVALID_FILE_ATTRIBUTES) AppendMenuW(m, MF_STRING, 25, L"Animer une image");
     s = CreatePopupMenu(); for (i = 0; i < 3; i++) { _snwprintf(t, 119, L"Fonds dessinés : %d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips == V[i] ? MF_CHECKED : 0), 10 + i, t); } AppendMenuW(s, MF_SEPARATOR, 0, NULL); for (i = 1; i < 3; i++) { _snwprintf(t, 119, L"Vidéos : %d images par seconde", V[i]); AppendMenuW(s, MF_STRING | (ips_video == V[i] ? MF_CHECKED : 0), 13 + i, t); } AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Fluidité");
-    s = CreatePopupMenu(); AppendMenuW(s, MF_STRING | (barre ? MF_CHECKED : 0), 26, L"Barre CYBEROS à la place de celle de Windows"); AppendMenuW(s, MF_STRING | (gadgets ? MF_CHECKED : 0), 27, L"Gadgets sur le bureau"); AppendMenuW(s, MF_STRING | (sans_icones ? MF_CHECKED : 0), 30, L"Cacher les icônes du bureau"); AppendMenuW(s, MF_STRING | (chat ? MF_CHECKED : 0), 28, L"Chat sur la barre"); AppendMenuW(s, MF_STRING | (paroles ? MF_CHECKED : 0), 29, L"Paroles des chansons (par LRCLIB)");
+    s = CreatePopupMenu(); AppendMenuW(s, MF_STRING | (barre ? MF_CHECKED : 0), 26, L"Barre CYBEROS à la place de celle de Windows"); if (nb_ecrans < 2) AppendMenuW(s, MF_STRING | (gadgets ? MF_CHECKED : 0), 27, L"Gadgets sur le bureau"); else for (i = 0; i < nb_ecrans; i++) { _snwprintf(t, 119, L"Gadgets sur l’écran %d (%d x %d)", i + 1, (int)(ecrans[i].r.right - ecrans[i].r.left), (int)(ecrans[i].r.bottom - ecrans[i].r.top)); AppendMenuW(s, MF_STRING | (gadgets_ouverts && ecran_g == i ? MF_CHECKED : 0), 40 + i, t); } AppendMenuW(s, MF_STRING | (sans_icones ? MF_CHECKED : 0), 30, L"Cacher les icônes du bureau"); AppendMenuW(s, MF_STRING | (chat ? MF_CHECKED : 0), 28, L"Chat sur la barre"); AppendMenuW(s, MF_STRING | (paroles ? MF_CHECKED : 0), 29, L"Paroles des chansons (par LRCLIB)");
     AppendMenuW(s, MF_SEPARATOR, 0, NULL); for (i = 0; i < 4; i++) { _snwprintf(t, 119, L"Taille : %d %%", TAILLES[i]); AppendMenuW(s, MF_STRING | (taille_interface == TAILLES[i] ? MF_CHECKED : 0), 31 + i, t); } AppendMenuW(s, MF_SEPARATOR, 0, NULL);
     for (i = 0; i < NB_GADGETS; i++) AppendMenuW(s, MF_STRING | (cartes[i].montre ? MF_CHECKED : 0) | (gadgets ? 0 : MF_GRAYED), 100 + i, cartes[i].nom);
     AppendMenuW(m, MF_POPUP, (UINT_PTR)s, L"Barre et gadgets");
@@ -638,8 +638,8 @@ static void menu(HWND f) {
     else if (r >= 10 && r < 13) ips = V[r - 10]; else if (r == 14 || r == 15) ips_video = V[r - 13];
     else if (r == 25) { chemin(t, L"%ls\\animateur\\index.html", dossier); ShellExecuteW(NULL, L"open", t, NULL, NULL, SW_SHOWNORMAL); }
     else if (r == 24) { chemin(t, L"%ls\\mes-fonds", dossier); CreateDirectoryW(t, NULL); ShellExecuteW(NULL, L"open", t, NULL, NULL, SW_SHOWNORMAL); }
-    else if (r == 20) { eco = !eco; refaire = 1; } else if (r == 21) sommeil = sommeil ? 0 : 120; else if (r == 22) pause_voulue = !pause_voulue; else if (r == 23) PostQuitMessage(0); else if (r >= 26 && r < 35) { fermer_interface(); if (r == 26) barre = !barre; else if (r == 27) gadgets = !gadgets; else if (r == 28) chat = !chat; else if (r == 29) paroles = !paroles; else if (r == 30) sans_icones = !sans_icones; else taille_interface = TAILLES[r - 31]; ouvrir_interface(); peindre = 1; }
-    if (r && (r < 22 || (r >= 26 && r < 35))) garder_reglages();
+    else if (r == 20) { eco = !eco; refaire = 1; } else if (r == 21) sommeil = sommeil ? 0 : 120; else if (r == 22) pause_voulue = !pause_voulue; else if (r == 23) PostQuitMessage(0); else if ((r >= 26 && r < 35) || (r >= 40 && r < 40 + MAX_ECRANS)) { j = gadgets_ouverts && ecran_g == r - 40; fermer_interface(); if (r == 26) barre = !barre; else if (r >= 40) gadgets = j ? 0 : r - 39; else if (r == 27) gadgets = !gadgets; else if (r == 28) chat = !chat; else if (r == 29) paroles = !paroles; else if (r == 30) sans_icones = !sans_icones; else taille_interface = TAILLES[r - 31]; ouvrir_interface(); peindre = 1; }
+    if (r && (r < 22 || (r >= 26 && r < 100))) garder_reglages();
     if (!avant && films_connus) refaire = 3;      /* première vidéo : il faut rouvrir la carte graphique avec le décodage */
 }
 static LRESULT CALLBACK fenetre(HWND f, UINT m, WPARAM w, LPARAM l) {

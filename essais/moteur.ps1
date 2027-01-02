@@ -9,7 +9,7 @@ function Ranger($nom) { foreach ($f in 'mesures.txt', 'journal.txt') { $c = Join
 
 Dire "Écran en 1920 x 1080 : $([Ecran]::Regler(1920, 1080))"; Start-Sleep 2
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
-Systeme; $presence = Presence; Ouvrir-Bureau; Set-Content "$([Environment]::GetFolderPath('Desktop'))/Essai.txt" 'essai'; Degager 4; Photo '1_avant'
+Systeme; $presence = Presence; $silence = Start-ThreadJob $CHASSER; Ouvrir-Bureau; Set-Content "$([Environment]::GetFolderPath('Desktop'))/Essai.txt" 'essai'; Degager 4; Photo '1_avant'
 $bilan.repos = Cout 'dwm' 10
 
 Dire "`n== Dans une fenêtre"

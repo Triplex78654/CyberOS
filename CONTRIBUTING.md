@@ -35,13 +35,16 @@ cyberos_fond.exe --arret          close the running engine
 
 Program messages are in French.
 
-### Music widget
+### Bar and widgets
 
-1. Install [DeskGlaze](https://github.com/perfree/deskglaze) 0.3.0 or later.
-2. Copy [`gadgets/cyberos-musique/`](gadgets/cyberos-musique/) into `%APPDATA%\DeskGlaze\plugins`.
-3. In DeskGlaze, reload the extensions and enable "Musique et paroles".
+They are part of the engine. To try them in a window, without touching the Windows taskbar:
 
-Lyrics search is off by default. DeskGlaze itself may connect to the Internet, for example to check for updates.
+```powershell
+cyberos_fond.exe --fenetre --agrandie --barre --gadgets
+cyberos_fond.exe --image desktop.png   draws your desktop into a picture and shows nothing on screen
+```
+
+The code is in `moteur/src/`: `barre.c` (bar), `gadgets.c` (widgets), `musique.c` (current song and lyrics), `verre.c` and `gpu/*.hlsl` (glass), `encre.c` (text and shapes). After changing a shader, run `moteur/outils/barre_gpu.py`.
 
 ### Cleanup profile
 
@@ -100,7 +103,7 @@ Ouvre un ticket avec le formulaire **Essai sur mon PC**. Indique :
 
 **Moteur** ([`moteur/`](moteur/)). Fabrication avec MinGW-w64 (`moteur/construire.sh`). Le dossier `scenes` doit être à côté du programme. Il n'est pas signé. Les commandes sont dans le bloc ci-dessus : `--fenetre` pour un essai dans une fenêtre, `--essai 20` pour mesurer 20 secondes, `--arret` pour fermer.
 
-**Gadget musique** ([`gadgets/cyberos-musique/`](gadgets/cyberos-musique/)). Installe DeskGlaze 0.3.0 ou plus récent, copie le dossier dans `%APPDATA%\DeskGlaze\plugins`, recharge les extensions, active « Musique et paroles ». La recherche de paroles est coupée au départ. DeskGlaze lui-même peut se connecter à Internet, par exemple pour les mises à jour.
+**Barre et gadgets** ([`moteur/src/`](moteur/src/)). Ils font partie du moteur. `--fenetre --agrandie --barre --gadgets` les montre dans une fenêtre, sans toucher à la barre de Windows. `--image bureau.png` dessine ton bureau dans une image sans rien afficher.
 
 **Profil de nettoyage** ([`recette/`](recette/)). Toujours dans cet ordre : un passage à blanc avec `-WhatIf`, puis un Windows jetable (machine virtuelle), puis une image complète du disque, puis ton PC. Lis d'abord la liste des applis. Le niveau 2 (`recette/niveau2.ps1`) vient après : sans option il montre seulement les changements, `-Appliquer` les fait, `-Annuler` remet l'état d'avant.
 

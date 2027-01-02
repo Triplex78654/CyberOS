@@ -36,8 +36,7 @@ function Point($nom, $x, $y) { $i = [System.Drawing.Image]::FromFile("$Sortie/$n
 
 Dire "Écran en 1920 x 1080 : $([Ecran]::Regler(1920, 1080))"; Start-Sleep 2
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
-# La machine d'essai ouvre sans cesse une fenêtre « wsl.exe » au premier plan : on la ferme dès qu'elle arrive
-$calme = Start-ThreadJob { while ($true) { Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 700 } }
+$silence = Start-ThreadJob $CHASSER
 Systeme; $presence = Presence; Ouvrir-Bureau; 1..3 | ForEach-Object { Set-Content "$([Environment]::GetFolderPath('Desktop'))/Essai $_.txt" 'essai' }; Degager 4
 $place0 = [Bureau]::Place(); $tache0 = [Bureau]::Visibles('Shell_TrayWnd'); $icones0 = [Bureau]::Visibles('SysListView32'); Photo '1_avant'; Dire "avant : place libre $place0, barre de Windows $tache0, icônes $icones0, devant $([Bureau]::Devant())"
 
@@ -52,7 +51,7 @@ Verifier 'icônes du bureau cachées' ([Bureau]::Visibles('SysListView32') -eq 0
 $g = [Bureau]::Trouver('CYBEROS Gadget'); Verifier 'gadgets posés' (@($g | Where-Object { $_[0] -eq '1' }).Count -ge 8) "($($g.Count) cartes)"
 $place1 = [Bureau]::Place(); $h1 = [int]($place1 -split ' ')[3]; Verifier 'place réservée au-dessus de la barre' ($h1 -lt 1020 -and $h1 -gt 940) "($place1)"
 Dire "applis de la barre :"; Get-Content "$Moteur/barre.txt" -Encoding utf8 | ForEach-Object { Dire "    $_" }
-$texte = Lire '2_interface'; Dire "texte lu : $texte"; Verifier 'textes lisibles' (@('Semaine', 'Processeur', 'Projet', 'Lecture' | Where-Object { $texte -match $_ }).Count -ge 3); Verifier 'musique de Windows lue' ($texte -match 'Atelier')
+$texte = Lire '2_interface'; Dire "texte lu : $texte"; Verifier 'textes lisibles' (@('Semaine', 'Processeur', 'Projet', 'Lecture' | Where-Object { $texte -match $_ }).Count -ge 3); Verifier 'musique de Windows lue' ($texte -match 'Atelier|N.on lent') "(le titre ou l'artiste du morceau joué par l'essai)"
 function Tuile([int]$n) { Placer; [int]($bx + (9 + 104 + 13 + 52 * $n + 26) * $u) }
 $dedans = Point '2_interface' ([int]((48 + 300) * $u)) ([int]((48 + 20) * $u)); $avant = Point '1_avant' ([int]((48 + 300) * $u)) ([int]((48 + 20) * $u)); $dehors = Point '2_interface' ([int]((48 + 334 + 30) * $u)) ([int]((48 + 20) * $u)); $barre = Point '2_interface' ($bx + [int](118 * $u)) $my; $sous = Point '2_interface' ($bx - 90) $my
 Verifier 'verre visible' ($dedans -lt $dehors - 20 -and $barre -lt $sous - 10) "(carte $dedans, à côté $dehors ; barre $barre, à côté $sous ; avant $avant)"
@@ -101,6 +100,6 @@ Verifier 'retour en arrière' ([Bureau]::Visibles('CYBEROS Barre') -eq 0 -and [B
 Copy-Item "$env:SystemRoot/System32/where.exe" "$pc/cyberos_apercu.exe" -Force; $m = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$pc\outils\nouveau_bureau.ps1`""; [void]$m.WaitForExit(150000); $n = Get-Content "$pc/mesures/nouveau.json" -Raw -Encoding utf8 | ConvertFrom-Json
 Verifier 'moteur abîmé : l''ancien est remis' ($n.ancienRemis -and [Bureau]::Visibles('Shell_TrayWnd') -ge 1 -and [Bureau]::Visibles('SysListView32') -ge 1 -and @(Get-Process cyberos_fond -ErrorAction SilentlyContinue).Count -ge 1) "(moteurs $(@(Get-Process cyberos_fond -ErrorAction SilentlyContinue).Count))"
 [void](Attendre (Start-Process -FilePath "$pc/cyberos_fond.exe" -ArgumentList '--arret' -WorkingDirectory $pc -PassThru) 15)
-Stop-Process -Id $j.Id -Force -ErrorAction SilentlyContinue; Stop-Job $presence, $calme; $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8; Remove-Item "$Moteur/reglages.txt", "$Moteur/gadgets.txt", "$Moteur/semaine.txt", "$Moteur/barre.txt" -ErrorAction SilentlyContinue
+Stop-Process -Id $j.Id -Force -ErrorAction SilentlyContinue; Stop-Job $presence, $silence; $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8; Remove-Item "$Moteur/reglages.txt", "$Moteur/gadgets.txt", "$Moteur/semaine.txt", "$Moteur/barre.txt" -ErrorAction SilentlyContinue
 if ($ratés.Count) { Dire "AU MOINS UN ESSAI A ÉCHOUÉ : $($ratés -join ', ')"; exit 1 }
 Dire 'Tous les essais de la barre et des gadgets sont passés.'

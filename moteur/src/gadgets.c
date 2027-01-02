@@ -8,7 +8,7 @@ struct Gadget {
     const wchar_t *cle, *nom; float l, h; int plaque; double rythme; float x0, y0; void (*dessin)(Gadget *); int (*clic)(Gadget *, float, float);
     int montre, sale, survol, jamais; float x, y, sx, sy; double der; Feuille f; HWND fen;
 };
-static int gadgets, gadgets_ouverts, a_voir, gadget_pris = -1, a_bouge; static POINT depart; static float pris_x, pris_y;
+static int gadgets /* 0 : aucun, sinon le numéro de l'écran qui les porte */, ecran_g, gadgets_ouverts, a_voir, gadget_pris = -1, a_bouge; static POINT depart; static float pris_x, pris_y;
 static ID2D1Bitmap1 *petite_image(const wchar_t *ch, int cote, int *l, int *h);
 static void dessin_horloge(Gadget *), dessin_musique(Gadget *), dessin_semaine(Gadget *), dessin_lune(Gadget *), dessin_processeur(Gadget *), dessin_carte(Gadget *), dessin_memoire(Gadget *), dessin_photos(Gadget *), dessin_encoche(Gadget *);
 static int clic_musique(Gadget *, float, float), clic_semaine(Gadget *, float, float), clic_machine(Gadget *, float, float), clic_photos(Gadget *, float, float);
@@ -25,9 +25,9 @@ static Gadget cartes[NB_GADGETS] = {
     { L"memoire", L"Mémoire", 159, 188, 1, 2, -48, 530, dessin_memoire, clic_machine, 1, 0, 0, 0, 0, 0, 0, 0, 0, { 0 }, NULL },
     { L"encoche", L"Musique en haut de l’écran", 190, 32, 0, 0, AU_MILIEU, 0, dessin_encoche, clic_musique, 1, 0, 0, 0, 0, 0, 0, 0, 0, { 0 }, NULL },
 };
-static const Ecran *ecran_gadgets(void) { return &ecrans[0]; }      /* l'écran principal est toujours le premier */
-static float gauche_de(const Gadget *g) { const Lumiere *u = &lumieres[0]; float x = g->x == AU_MILIEU ? (u->l - g->l) / 2 : g->x < 0 ? u->l + g->x - g->l : g->x; return max(0, min(x, u->l - g->l)); }
-static float haut_de(const Gadget *g) { const Lumiere *u = &lumieres[0]; return max(0, min(g->y, u->h - g->h)); }
+static const Ecran *ecran_gadgets(void) { return &ecrans[ecran_g]; }      /* l'écran principal est toujours le premier */
+static float gauche_de(const Gadget *g) { const Lumiere *u = &lumieres[ecran_g]; float x = g->x == AU_MILIEU ? (u->l - g->l) / 2 : g->x < 0 ? u->l + g->x - g->l : g->x; return max(0, min(x, u->l - g->l)); }
+static float haut_de(const Gadget *g) { const Lumiere *u = &lumieres[ecran_g]; return max(0, min(g->y, u->h - g->h)); }
 
 /* ---------- l'heure ---------- */
 static void dessin_horloge(Gadget *g) {
@@ -222,7 +222,7 @@ static void photo(int i, float cx, float cy, float deg, int survol) {
     encrer(survol ? 0xffffff : 0xf5f2ec, 1); pastille(x, y, l, h, 4); encrer(0x20242e, 1); pastille(x + 8, y + 8, l - 16, h - 40, 2); vignette(photos[i].b, photos[i].l, photos[i].h, x + 8, y + 8, l - 16, h - 40, 2); ID2D1RenderTarget_SetTransform(CIBLE, &base);
 }
 static void dessin_photos(Gadget *g) { int s = !g->survol ? -1 : g->sx < 128 ? 1 : 0; if (!photos_lues) lire_photos(); if (photos[1].b) photo(1, 96, 112, -6.5f, s == 1 && photos[1].cle[0]); if (photos[0].b) photo(0, 208, 158, 7, s == 0 && photos[0].cle[0]); }
-static int clic_photos(Gadget *g, float x, float y) { int i = x < 128 ? 1 : 0; (void)g; (void)y; if (!photos[i].cle[0] || exemple) return 0; changer(0, photos[i].cle); wcscpy(choix[0], photos[i].cle); garder_reglages(); photos_lues = 0; peindre = 1; return 1; }
+static int clic_photos(Gadget *g, float x, float y) { int i = x < 128 ? 1 : 0; (void)g; (void)y; if (!photos[i].cle[0] || exemple) return 0; changer(ecran_g, photos[i].cle); wcscpy(choix[ecran_g], photos[i].cle); garder_reglages(); photos_lues = 0; peindre = 1; return 1; }
 
 /* ---------- leur place, leur souris ---------- */
 static void garder_gadgets(void) { wchar_t ch[MAX_PATH]; char t[1200]; int i, n; HANDLE h; DWORD e; if (exemple) return; n = sprintf(t, "# Gadgets : affiché (1) ou caché (0), puis sa place depuis la gauche (ou depuis la droite si le nombre est négatif), et depuis le haut.\r\n"); for (i = 0; i < NB_GADGETS; i++) n += sprintf(t + n, "%ls = %d %.0f %.0f\r\n", cartes[i].cle, cartes[i].montre, cartes[i].x, cartes[i].y); chemin(ch, L"%ls\\gadgets.txt", dossier); h = CreateFileW(ch, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { WriteFile(h, t, n, &e, NULL); CloseHandle(h); } }
@@ -234,7 +234,7 @@ static void lire_gadgets(void) {
     HeapFree(GetProcessHeap(), 0, d);
 }
 static void ranger_souris(Gadget *g) {              /* la fenêtre invisible suit sa carte */
-    const Lumiere *u = &lumieres[0]; POINT o; if (!g->fen) return; o.x = ecran_gadgets()->r.left + (int)(gauche_de(g) * u->u); o.y = ecran_gadgets()->r.top + (int)(haut_de(g) * u->u); ScreenToClient(GetParent(g->fen), &o);
+    const Lumiere *u = &lumieres[ecran_g]; POINT o; if (!g->fen) return; o.x = ecran_gadgets()->r.left + (int)(gauche_de(g) * u->u); o.y = ecran_gadgets()->r.top + (int)(haut_de(g) * u->u); ScreenToClient(GetParent(g->fen), &o);
     SetWindowPos(g->fen, HWND_TOP, o.x, o.y, (int)(g->l * u->u), (int)(g->h * u->u), SWP_NOACTIVATE | (g->montre && !mode_icones ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
 }
 static void changer_mode(int icones_visibles) { int i; mode_icones = icones_visibles; icones_bureau(!sans_icones || mode_icones); for (i = 0; i < NB_GADGETS; i++) { cartes[i].sale = 1; ranger_souris(&cartes[i]); } a_voir |= 1; }
@@ -254,7 +254,7 @@ static void menu_gadget(int n) {
 }
 static void viser(Gadget *g, float x, float y) { g->survol = 1; g->sx = x; g->sy = y; if (g->clic && g->clic != clic_machine) { g->sale = 1; a_voir |= 1; } }
 static LRESULT CALLBACK fen_gadget(HWND f, UINT m, WPARAM w, LPARAM l) {
-    int i; Gadget *g = NULL; const Lumiere *u = &lumieres[0]; float x = (short)LOWORD(l) / max(.1f, u->u), y = (short)HIWORD(l) / max(.1f, u->u); POINT p; for (i = 0; i < NB_GADGETS; i++) if (cartes[i].fen == f) { g = &cartes[i]; break; }
+    int i; Gadget *g = NULL; const Lumiere *u = &lumieres[ecran_g]; float x = (short)LOWORD(l) / max(.1f, u->u), y = (short)HIWORD(l) / max(.1f, u->u); POINT p; for (i = 0; i < NB_GADGETS; i++) if (cartes[i].fen == f) { g = &cartes[i]; break; }
     if (!g) return DefWindowProcW(f, m, w, l);
     switch (m) {
     case WM_MOUSEMOVE:
@@ -278,6 +278,7 @@ static void fermer_gadgets(void) { int i; fermer_musique(); for (i = 0; i < NB_G
 static void ouvrir_gadgets(void) {
     static int pret; int i; HINSTANCE in = GetModuleHandleW(NULL);
     if (!gadgets || !app || !ouvrir_verre() || !ouvrir_encre()) return;
+    ecran_g = mode_fenetre || gadgets > nb_ecrans ? 0 : gadgets - 1;      /* écran débranché : ils reviennent sur le principal */
     if (!pret) { WNDCLASSW c; pret = 1; memset(&c, 0, sizeof c); c.lpfnWndProc = fen_gadget; c.hInstance = in; c.lpszClassName = L"CYBEROS Gadget"; c.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); c.hbrBackground = GetStockObject(BLACK_BRUSH); RegisterClassW(&c); }
     lire_gadgets(); lire_machine();
     for (i = 0; i < NB_GADGETS; i++) {
@@ -298,7 +299,7 @@ static double gadgets_tour(double t) {
     return apres;
 }
 static void peindre_gadgets(const Ecran *e) {
-    const Lumiere *u = &lumieres[0]; int i; if (!gadgets_ouverts || !u->pret || mode_icones) return;
+    const Lumiere *u = &lumieres[ecran_g]; int i; if (!gadgets_ouverts || !u->pret || mode_icones) return;
     for (i = 0; i < NB_GADGETS; i++) {
         Gadget *g = &cartes[i]; float ox, oy; Plaque p = { g->l, g->h, 25, 1, .3f, .34f, .66f, .15f, 1 }; if (!g->montre) continue;
         if (g->sale && ouvrir_feuille(&g->f, (int)ceilf(g->l * u->k), (int)ceilf(g->h * u->k))) { g->sale = 0; debuter(&g->f, u->k, 0, 0); g->dessin(g); finir(); }
@@ -312,7 +313,7 @@ static void fermer_gpu_interface(void) { fermer_gpu_barre(); fermer_encre(); fer
 static void ouvrir_interface(void) { int i; if (!barre && !gadgets) return; for (i = 0; i < nb_ecrans; i++) mesurer_ecran(&ecrans[i]); ouvrir_barres(); ouvrir_gadgets(); if (!mode_fenetre && sans_icones && gadgets_ouverts) { poster_garde(); icones_bureau(0); } }
 static double interface_tour(double t, int dort) { double a = barres_tour(t), b = dort ? t + 60 : gadgets_tour(t); return min(a, b); }
 static void peindre_interface(Ecran *e, double t, int force) {
-    int i = (int)(e - ecrans), g = gadgets_ouverts && !i; if (!g && i >= nb_barres) return;
+    int i = (int)(e - ecrans), g = gadgets_ouverts && i == ecran_g; if (!g && i >= nb_barres) return;
     if (eclairer(e, t, force) && i < nb_barres) barres[i].lumiere = 1;
     if (g) peindre_gadgets(e);
     if (mode_fenetre && i < nb_barres) peindre_barre(&barres[i], e->cible, (float)(barres[i].r.left - barres[i].m.left), (float)(barres[i].r.top - barres[i].m.top), 0);

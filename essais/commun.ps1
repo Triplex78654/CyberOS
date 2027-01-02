@@ -69,9 +69,9 @@ function Ouvrir-Bureau {
   $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'DisablePrivacyExperience' 1 -Type DWord
   Stop-Process -Name WWAHost, UserOOBEBroker, CloudExperienceHostBroker, SystemSettings -Force -ErrorAction SilentlyContinue; Start-Sleep 6; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Dire "fenêtres visibles : $([Ecran]::Fenetres())"
 }
+# La machine d'essai ouvre sans cesse, toute seule, une fenêtre « wsl.exe » qui demande une mise à jour : on la ferme dès qu'elle arrive, avec le terminal qui l'affiche
+$CHASSER = { while ($true) { Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue; Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'wsl' } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 700 } }
 function Degager([int]$calme = 1) {
-  # la machine d'essai ouvre parfois toute seule une fenêtre « wsl.exe » qui demande une mise à jour
-  Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue
   # fermer un message peut en ouvrir un autre : on recommence jusqu'à ce que le bureau reste libre
   $libre = 0; foreach ($i in 1..12) { $n = 0; foreach ($t in 'Performance Options', 'Options de performances', 'System Properties', 'Propriétés système') { if ([Ecran]::Fermer($t)) { Dire "message de Windows fermé : $t"; $n++ } }; if ($n) { $libre = 0; Start-Sleep 2 } else { if (++$libre -ge $calme) { break }; Start-Sleep 2 } }
   try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { Dire "réduire les fenêtres : $_" }

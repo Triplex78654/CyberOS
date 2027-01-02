@@ -47,7 +47,6 @@ The mockup asks Google Fonts for [M PLUS Rounded 1c](https://github.com/google/f
 
 | Software | Author | Licence | Used for |
 |---|---|---|---|
-| [DeskGlaze](https://github.com/perfree/deskglaze) | perfree | [MIT](https://github.com/perfree/deskglaze/blob/main/LICENSE) | Hosts the music widget |
 | [Win11Debloat](https://github.com/Raphire/Win11Debloat) | Raphire | [MIT](https://github.com/Raphire/Win11Debloat/blob/master/LICENSE) | Reads the cleanup profile |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | Xintao Wang | [BSD 3-Clause](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE) | Upscaling |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Microsoft | MIT | Running the upscaling model |

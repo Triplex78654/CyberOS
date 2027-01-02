@@ -8,20 +8,20 @@ A personal project to make a Windows 11 PC look good, stay light, stay safe and 
 
 **This is work in progress. It is not ready for daily use.** Anyone who wants to help is welcome.
 
-![The mockup in a browser: a widget is dragged over an animated wallpaper and the glass bends the picture, then petals and rain fall on two other wallpapers](docs/apercu.webp)
+![The desktop drawn by the engine: on the left the time in dots of light, the music and the week, on the right two photos, the Moon, the processor, the graphics card and the memory, at the bottom the glass bar with a cat asleep on it](docs/bureau.webp)
 
-This preview shows the mockup in a browser, not a Windows desktop. The interface is in French.
+The engine drew this picture itself, with sample data and sample icons. The interface is in French.
 
 ## The five parts
 
-State on 1 January 2027.
+State on 2 January 2027.
 
 | Part | What it is | Works | Not done or not tried |
 |---|---|---|---|
 | [Interface mockup](bureau/) | One HTML page: liquid glass in WebGL2, 11 slowly animated wallpapers, widgets, a settings panel called "Atelier" | 56 automated checks passed in Chromium. Display checked in WebKitGTK | Not tried on a real iPhone. Music, system readings and virtual machines are simulated |
-| [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11, one source file of about 700 lines | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card. Also plays your own videos and pictures. Measured with a real graphics card, in 1080p and 4K, inside a window | Not yet placed behind the icons of a PC in daily use, nor shown on two screens at once |
+| [Wallpaper engine](moteur/) | A Windows program that animates the wallpapers behind the desktop icons. C and Direct3D 11 | Starts and stays behind the icons on Windows 11 25H2 and Windows Server 2025, on test machines without a graphics card, and on a PC in daily use running Windows 11 26H2, with a 1080p screen and a 4K screen. Also plays your own videos and pictures | Tried with a single graphics card, a Radeon |
 | [Animate a picture](animateur/) | A web page that animates a still picture: sky, leaves, water, lights, mist, rain, petals, snow | Finds the sky and the lights, lets you correct them with a brush, saves an ordinary .jpg that the engine can animate. Tried in Chromium | Not tried on a real phone |
-| [Music widget](gadgets/cyberos-musique/) | An extension for [DeskGlaze](https://github.com/perfree/deskglaze): what Windows is playing, progress bar, controls, lyrics | Shows the current song and its lyrics inside DeskGlaze 0.3.1 on Windows 11 25H2, with a test player | Not tried with Spotify or a browser playing. Buttons and dragging not tried on a real Windows |
+| [Bar and widgets](moteur/src/) | The same program draws a glass app bar and widgets: time, music, week, Moon, processor, graphics card, memory, photos | On real throwaway Windows machines: the bar replaces the Windows one, opens and minimises apps, reads the current song, hides in full screen, and everything comes back on exit, even if the program is killed | Brand new. Widgets sit on one screen at a time, the one you choose. Temperature is read on AMD cards only. In French |
 | [Cleanup profile](recette/) | Level 1: a profile for [Win11Debloat](https://github.com/Raphire/Win11Debloat) that removes ads, unwanted apps and data collection. Level 2: a script with an undo for services, tasks and settings | Both levels applied on a throwaway Windows 11 25H2. Security settings were the same before and after. In a virtual machine: 330 MB of memory and 16 programs less | Nothing has been applied to a PC in daily use. No FPS gain is measured or promised |
 
 ### The mockup
@@ -31,9 +31,22 @@ State on 1 January 2027.
 - Widgets for music and lyrics, processor, graphics card and memory, notes and tasks. Panels for games, AI tools, experiments, GitHub projects and virtual machines.
 - You change wallpaper, colour, dock and widgets in the Atelier.
 
+![The mockup in a browser: a widget is moved over an animated wallpaper and the glass bends the picture, then petals and rain fall on two other wallpapers](docs/apercu.webp)
+
 | Desktop with the Atelier open | Phone |
 |---|---|
 | <img src="docs/bureau-atelier.webp" width="640" alt="Desktop layout: the settings panel with wallpaper thumbnails and animation options, over a moonlit wallpaper"> | <img src="docs/telephone.webp" width="200" alt="Phone layout: clock, search field and stacked widgets over a red tree wallpaper"> |
+
+### The bar and the widgets
+
+In the engine's menu, near the clock: **Barre et gadgets**. Nothing is on by default.
+
+- **The bar** takes the apps pinned to the Windows taskbar, in the same order. A click opens, shows or minimises. Right-click to pin, move or close. Drag an app onto it to add it. The list is in `barre.txt`, and `icones/name.png` replaces an icon.
+- **Every Windows function stays:** Start menu, search, quick settings, calendar. The bar's menu brings back the Windows taskbar for a moment, for the icons near the clock.
+- **Widgets** move when you drag them. Right-click hides them or puts them back. Their files sit next to the program: `gadgets.txt`, `semaine.txt`, the `photos` folder.
+- **The music** is what Windows already knows: Spotify, a browser, a player. Lyrics are off by default. If you turn them on, the title, artist and length are sent to [LRCLIB](https://lrclib.net), a free and open service.
+- **Desktop icons** can be hidden, never deleted. The **Bureau** button on the bar shows them again in place of the widgets.
+- **No hooks, no injection, no Windows file changed.** The Windows taskbar is only hidden. A second, sleeping copy of the program gives it back if the first one crashes.
 
 ### The wallpaper engine
 
@@ -70,7 +83,7 @@ Every change runs on throwaway Windows machines lent by GitHub. The figures are 
 
 - **Engine:** starts, sits behind the icons, comes back after Explorer restarts, closes cleanly. It uses about 40 MB of memory on x64. The test compares the screen with the chosen wallpaper: 95 % of the points match, on Windows 11 and on Windows Server 2025. Once closed, the old desktop is back. It stops completely (0.00 % of the processor) in full screen and after 2 minutes without input, then resumes. Its graphics cost cannot be judged there, because the processor draws everything.
 - **Your own wallpapers:** the test opens the menu, adds a video with **Ajouter un fond…** and sees it play with the right colours, after several loops. An animated picture made with the tool moves. A sideways phone photo is turned upright, and costs nothing once drawn. On a 1080p screen, the 1080p copy is the one that plays; if it is damaged, the original takes over.
-- **DeskGlaze with the music widget:** the test reads the screen and finds the song, the artist and the right line of lyrics. About 32 MB of memory and 0.5 % of one core while a song plays (Windows 11 on ARM).
+- **Bar and widgets:** the test reads the screen, clicks on the bar, opens Explorer and Settings, ticks a heart, moves a widget, goes full screen, restarts Explorer, then kills the program. The Windows taskbar and the icons come back every time.
 - **Cleanup, level 1:** the dry run changes nothing. The real run takes about a minute and all 114 registry values are in place. Defender, the firewall, User Account Control and updates did not change. That image was already lean, so only 4 or 5 apps were removed.
 - **Cleanup, level 2:** services, tasks and settings were applied and then restored. Removing old components could not always be undone, so it is now an option that is off by default.
 
@@ -181,8 +194,8 @@ You can write in English or French. Rules and details are in [CONTRIBUTING.md](C
 
 ## Roadmap
 
-1. Place the engine behind the icons of real PCs, with different graphics cards and several screens.
-2. Add system and notes widgets for DeskGlaze.
+1. Try the engine, the bar and the widgets on other PCs: NVIDIA and Intel cards, other screens.
+2. Add widgets: notes, games, GitHub projects, virtual machines.
 3. Try the cleanup on the Home edition of Windows 11: it was measured on Enterprise.
 4. Measure the cost of the glass and the widgets.
 5. Translate the interface into English.

@@ -8,20 +8,20 @@ Un projet personnel pour rendre un PC sous Windows 11 beau, léger, sûr et prê
 
 **C'est un projet en cours. Il n'est pas prêt pour un usage quotidien.** Toute aide est la bienvenue.
 
-![La maquette dans un navigateur : on déplace un gadget sur un fond animé et le verre courbe l'image, puis des pétales et de la pluie tombent sur deux autres fonds](docs/apercu.webp)
+![Le bureau dessiné par le moteur : à gauche l'heure en points lumineux, la musique et la semaine, à droite deux photos, la lune, le processeur, la carte graphique et la mémoire, en bas la barre en verre avec un chat endormi dessus](docs/bureau.webp)
 
-Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
+Cette image est dessinée par le moteur lui-même, avec des données et des icônes d'exemple.
 
 ## Les cinq parties
 
-État au 1er janvier 2027.
+État au 2 janvier 2027.
 
 | Partie | Ce que c'est | Ce qui marche | Ce qui manque ou n'est pas essayé |
 |---|---|---|---|
 | [Maquette de l'interface](bureau/) | Une seule page HTML : verre liquide en WebGL2, 11 fonds animés doucement, des gadgets, un panneau de réglages appelé « Atelier » | 56 essais automatiques réussis dans Chromium. Affichage vérifié dans WebKitGTK | Pas essayée sur un vrai iPhone. La musique, les mesures et les machines virtuelles sont simulées |
-| [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11, un seul fichier source d'environ 700 lignes | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique. Lit aussi tes vidéos et tes images. Mesuré avec une vraie carte graphique, en 1080p et en 4K, dans une fenêtre | Pas encore posé derrière les icônes d'un PC de tous les jours, ni affiché sur deux écrans à la fois |
+| [Moteur des fonds](moteur/) | Un programme Windows qui anime les fonds derrière les icônes. C et Direct3D 11 | Démarre et reste derrière les icônes sur Windows 11 25H2 et Windows Server 2025, sur des machines d'essai sans carte graphique, et sur un PC de tous les jours en Windows 11 26H2, avec un écran 1080p et un écran 4K. Lit aussi tes vidéos et tes images | Essayé sur une seule carte graphique, une Radeon |
 | [Animer une image](animateur/) | Une page web qui anime une image fixe : ciel, feuilles, eau, lumières, brume, pluie, pétales, neige | Trouve le ciel et les lumières, se corrige au pinceau, enregistre un .jpg normal que le moteur sait animer. Essayé dans Chromium | Pas essayé sur un vrai téléphone |
-| [Gadget musique](gadgets/cyberos-musique/) | Une extension pour [DeskGlaze](https://github.com/perfree/deskglaze) : ce que joue Windows, la barre d'avance, les commandes, les paroles | Montre le morceau en cours et ses paroles dans DeskGlaze 0.3.1 sur Windows 11 25H2, avec un lecteur d'essai | Pas essayée avec Spotify ou un navigateur qui joue. Boutons et déplacement pas essayés sur un vrai Windows |
+| [Barre et gadgets](moteur/src/) | Le même programme dessine une barre d'applis en verre et des gadgets : heure, musique, semaine, lune, processeur, carte graphique, mémoire, photos | Sur de vrais Windows jetables : la barre remplace celle de Windows, ouvre et range les applis, lit la musique en cours, se cache en plein écran, et tout revient à l'arrêt, même si le programme est tué | Toute neuve. Les gadgets se mettent sur un écran à la fois, au choix. La température ne se lit que sur une carte AMD |
 | [Profil de nettoyage](recette/) | Niveau 1 : un profil pour [Win11Debloat](https://github.com/Raphire/Win11Debloat) qui enlève les publicités, les applis et la collecte inutiles. Niveau 2 : un script, avec retour en arrière, pour les services, les tâches et les réglages | Les deux niveaux appliqués sur un Windows 11 25H2 jetable. Les réglages de sécurité sont les mêmes avant et après. Dans une machine virtuelle : 330 Mo de mémoire et 16 programmes en moins | Rien n'a été appliqué sur un PC utilisé tous les jours. Aucun gain de FPS n'est mesuré ni promis |
 
 ### La maquette
@@ -31,9 +31,22 @@ Cet aperçu montre la maquette dans un navigateur, pas un bureau Windows.
 - Des gadgets pour la musique et les paroles, le processeur, la carte graphique et la mémoire, les notes et les tâches. Des panneaux pour les jeux, les IA, le labo, les projets GitHub et les machines virtuelles.
 - Le fond, la couleur, le dock et les gadgets se règlent dans l'Atelier.
 
+![La maquette dans un navigateur : on déplace un gadget sur un fond animé et le verre courbe l'image, puis des pétales et de la pluie tombent sur deux autres fonds](docs/apercu.webp)
+
 | Bureau avec l'Atelier ouvert | Téléphone |
 |---|---|
 | <img src="docs/bureau-atelier.webp" width="640" alt="Affichage bureau : le panneau de réglages avec les vignettes des fonds et les options d'animation, sur un fond de nuit avec une lune"> | <img src="docs/telephone.webp" width="200" alt="Affichage téléphone : horloge, champ de recherche et gadgets empilés sur un fond à l'arbre rouge"> |
+
+### La barre et les gadgets
+
+Dans le menu du moteur, près de l'horloge : **Barre et gadgets**. Rien n'est activé au départ.
+
+- **La barre** reprend les applis épinglées dans la barre de Windows, dans le même ordre. Un clic ouvre, montre ou range. Le clic droit propose d'épingler, de déplacer ou de fermer. Glisse une appli dessus pour l'ajouter. La liste est dans `barre.txt`, et `icones/nom.png` remplace une icône.
+- **Toutes les fonctions de Windows restent là :** menu Démarrer, recherche, réglages rapides, calendrier. Le menu de la barre remontre celle de Windows un moment, pour les icônes près de l'horloge.
+- **Les gadgets** se déplacent en les glissant. Le clic droit les cache ou les remet. Leurs fichiers sont à côté du programme : `gadgets.txt`, `semaine.txt`, le dossier `photos`.
+- **La musique** est celle que Windows connaît déjà : Spotify, navigateur, lecteur. Les paroles sont coupées au départ. Si tu les actives, le titre, l'artiste et la durée sont envoyés à [LRCLIB](https://lrclib.net), un service libre et gratuit.
+- **Les icônes du bureau** peuvent être cachées, jamais supprimées. Le bouton **Bureau** de la barre les remontre à la place des gadgets.
+- **Aucun crochet, aucune injection, aucun fichier de Windows modifié.** La barre de Windows est seulement cachée. Un second exemplaire du programme, endormi, la rend si le premier plante.
 
 ### Le moteur des fonds
 
@@ -70,7 +83,7 @@ Chaque changement tourne sur des Windows jetables prêtés par GitHub. Les chiff
 
 - **Moteur :** il démarre, reste derrière les icônes, revient après un redémarrage de l'explorateur et se ferme proprement. Il prend environ 40 Mo de mémoire en x64. L'essai compare l'écran au fond choisi : 95 % des points correspondent, sur Windows 11 comme sur Windows Server 2025. Une fois fermé, l'ancien bureau est revenu. Il s'arrête complètement (0,00 % du processeur) en plein écran et après 2 minutes sans souris ni clavier, puis il reprend. Son coût graphique ne peut pas être jugé là, car le processeur dessine tout.
 - **Tes propres fonds :** l'essai ouvre le menu, ajoute une vidéo avec **Ajouter un fond…** et la voit tourner avec les bonnes couleurs, après plusieurs boucles. Une image animée sortie de l'outil bouge. Une photo de téléphone couchée est redressée, et elle ne coûte rien une fois dessinée. Sur un écran 1080p, la copie 1080p est bien celle qui est lue ; si elle est abîmée, l'originale prend le relais.
-- **DeskGlaze avec le gadget musique :** l'essai lit l'écran et y retrouve le morceau, l'artiste et la bonne phrase de paroles. Environ 32 Mo de mémoire et 0,5 % d'un cœur pendant un morceau (Windows 11 sur ARM).
+- **Barre et gadgets :** l'essai lit l'écran, clique sur la barre, ouvre l'explorateur et les Réglages, coche un cœur, déplace un gadget, passe en plein écran, relance l'explorateur, puis tue le programme. La barre de Windows et les icônes reviennent à chaque fois.
 - **Nettoyage, niveau 1 :** l'essai à blanc ne change rien. Le vrai passage prend une minute environ et les 114 valeurs du registre sont en place. Defender, le pare-feu, le contrôle de compte et les mises à jour n'ont pas bougé. Cette image était déjà légère : 4 ou 5 applis seulement ont été enlevées.
 - **Nettoyage, niveau 2 :** services, tâches et réglages ont été appliqués puis remis comme avant. Le retrait des vieux composants n'a pas toujours pu être annulé : c'est maintenant une option, coupée au départ.
 
@@ -181,8 +194,8 @@ Tu peux écrire en français ou en anglais. Les règles et les détails sont dan
 
 ## Feuille de route
 
-1. Poser le moteur derrière les icônes de vrais PC, avec des cartes graphiques différentes et plusieurs écrans.
-2. Ajouter les gadgets système et notes pour DeskGlaze.
+1. Essayer le moteur, la barre et les gadgets sur d'autres PC : cartes NVIDIA et Intel, autres écrans.
+2. Ajouter des gadgets : notes, jeux, projets GitHub, machines virtuelles.
 3. Essayer le nettoyage sur l'édition Famille de Windows 11 : il a été mesuré sur l'édition Entreprise.
 4. Mesurer le coût du verre et des gadgets.
 5. Traduire l'interface en anglais.
