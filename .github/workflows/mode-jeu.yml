@@ -1,0 +1,42 @@
+# Fabrique le mode jeu, puis l'essaie avec un faux jeu sur des Windows jetables prêtés par GitHub.
+name: Mode jeu
+on:
+  workflow_dispatch:
+  push:
+    paths: ['jeu/**', '.github/workflows/mode-jeu.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mode-jeu-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - run: for i in 1 2 3; do sudo timeout 90 apt-get update -qq && break; done; sudo timeout 240 apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 >/dev/null
+      - run: |
+          ./jeu/construire.sh; mkdir fabrique; cp jeu/cyberos_jeu.exe fabrique/
+          for x in fauxjeu charge; do x86_64-w64-mingw32-gcc -std=c11 -O2 -s -municode -o fabrique/$x.exe jeu/essais/$x.c -lwinmm -lgdi32; done; ls -la fabrique
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mode-jeu
+          path: fabrique/
+  essai:
+    name: Mode jeu sur ${{ matrix.windows }}
+    needs: fabriquer
+    runs-on: ${{ matrix.windows }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-11-arm, windows-2025]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mode-jeu
+          path: fabrique
+      - shell: pwsh
+        run: ./jeu/essais/mode_jeu.ps1 -Fabrique fabrique -Sortie resultats
