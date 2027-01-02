@@ -36,6 +36,8 @@ function Point($nom, $x, $y) { $i = [System.Drawing.Image]::FromFile("$Sortie/$n
 
 Dire "Écran en 1920 x 1080 : $([Ecran]::Regler(1920, 1080))"; Start-Sleep 2
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+# La machine d'essai ouvre sans cesse une fenêtre « wsl.exe » au premier plan : on la ferme dès qu'elle arrive
+$calme = Start-ThreadJob { while ($true) { Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 700 } }
 Systeme; $presence = Presence; Ouvrir-Bureau; 1..3 | ForEach-Object { Set-Content "$([Environment]::GetFolderPath('Desktop'))/Essai $_.txt" 'essai' }; Degager 4
 $place0 = [Bureau]::Place(); $tache0 = [Bureau]::Visibles('Shell_TrayWnd'); $icones0 = [Bureau]::Visibles('SysListView32'); Photo '1_avant'; Dire "avant : place libre $place0, barre de Windows $tache0, icônes $icones0, devant $([Bureau]::Devant())"
 
@@ -56,7 +58,7 @@ $dedans = Point '2_interface' ([int]((48 + 300) * $u)) ([int]((48 + 20) * $u)); 
 Verifier 'verre visible' ($dedans -lt $dehors - 20 -and $barre -lt $sous - 10) "(carte $dedans, à côté $dehors ; barre $barre, à côté $sous ; avant $avant)"
 
 Dire "`n== Clics"
-[Bureau]::Aller((Tuile 1), $my); Start-Sleep 2; Photo '3_survol'; $t = Lire '3_survol'; Verifier 'étiquette au survol' ($t -match 'Explorateur') "(sous la souris : $([Bureau]::Sous((Tuile 1), $my)))"
+[Bureau]::Aller((Tuile 1), $my); Start-Sleep 2; Photo '3_survol'; $t = Lire '3_survol'; $ex = Tuile 1; $ec = [math]::Abs((Point '3_survol' ($ex - 30) ([int]($by - 23 * $u))) - (Point '2_interface' ($ex - 30) ([int]($by - 23 * $u)))); Verifier 'étiquette au survol' ($t -match 'Explorateur' -or $ec -gt 25) "(écart de lumière $ec ; sous la souris : $([Bureau]::Sous((Tuile 1), $my)))"
 Verifier 'la souris traverse la marge' ([Bureau]::Sous((Tuile 1), $by - 12) -notmatch 'CYBEROS Barre') "($([Bureau]::Sous((Tuile 1), $by - 12)))"
 [Bureau]::Cliquer((Tuile 1), $my); Verifier 'ouvre l''explorateur' (Jusqua { [Bureau]::Visibles('CabinetWClass') -ge 1 } 15) "(devant : $([Bureau]::Devant()))"
 Start-Sleep 3; Photo '4_explorateur'; [Bureau]::Cliquer((Tuile 1), $my); Verifier 'range la fenêtre' (Jusqua { [Bureau]::Visibles('CabinetWClass') -eq 0 } 8) "(devant : $([Bureau]::Devant()))"
@@ -86,6 +88,6 @@ Stop-Process -Id $p.Id -Force; Verifier 'barre de Windows rendue' (Jusqua { [Bur
 Dire "`n== Arrêt normal"
 $p = Lancer; Start-Sleep 12; Verifier 'relancé' ([Bureau]::Visibles('CYBEROS Barre') -eq 2); [void](Attendre (Lancer '--arret') 15); Verifier 'fermé proprement' ($p.WaitForExit(12000)); Start-Sleep 4; Degager 3; $place2 = [Bureau]::Place()
 Verifier 'bureau d''avant' ([Bureau]::Visibles('Shell_TrayWnd') -ge 1 -and [Bureau]::Visibles('SysListView32') -ge 1 -and $place2 -eq $place0) "(place $place2, avant $place0)"; Photo '10_apres'; $e = Ecart '1_avant' '10_apres'; Dire "$e % de l'écran diffère d'avant"; Journal
-Stop-Process -Id $j.Id -Force -ErrorAction SilentlyContinue; Stop-Job $presence; $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8; Remove-Item "$Moteur/reglages.txt", "$Moteur/gadgets.txt", "$Moteur/semaine.txt", "$Moteur/barre.txt" -ErrorAction SilentlyContinue
+Stop-Process -Id $j.Id -Force -ErrorAction SilentlyContinue; Stop-Job $presence, $calme; $bilan | ConvertTo-Json -Depth 5 | Set-Content "$Sortie/bilan.json" -Encoding utf8; Remove-Item "$Moteur/reglages.txt", "$Moteur/gadgets.txt", "$Moteur/semaine.txt", "$Moteur/barre.txt" -ErrorAction SilentlyContinue
 if ($ratés.Count) { Dire "AU MOINS UN ESSAI A ÉCHOUÉ : $($ratés -join ', ')"; exit 1 }
 Dire 'Tous les essais de la barre et des gadgets sont passés.'

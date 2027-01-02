@@ -112,7 +112,7 @@ static struct { wchar_t nom[3][40]; unsigned char fait[3][7]; int lundi; } semai
 static int lundi_courant(int *aujourdhui) { SYSTEMTIME s; FILETIME f; ULONGLONG t; int j; GetLocalTime(&s); SystemTimeToFileTime(&s, &f); t = ((ULONGLONG)f.dwHighDateTime << 32) + f.dwLowDateTime; j = (int)(t / 864000000000ULL); *aujourdhui = j % 7; return j - j % 7; }      /* le 1er janvier 1601 était un lundi */
 static void dater_semaine(void) { wchar_t ch[MAX_PATH]; WIN32_FILE_ATTRIBUTE_DATA d; chemin(ch, L"%ls\\semaine.txt", dossier); if (GetFileAttributesExW(ch, GetFileExInfoStandard, &d)) date_semaine = d.ftLastWriteTime; }
 static void ecrire_semaine(void) {
-    wchar_t ch[MAX_PATH]; char t[1200]; int i, j, n; HANDLE h; DWORD e; if (exemple) return;
+    wchar_t ch[MAX_PATH]; char t[1200]; int i, j, n; HANDLE h; DWORD e; if (exemple || mode_fenetre) return;
     n = sprintf(t, "# Trois choses à faire chaque jour : change leur nom ici. Un point : pas fait, un x : fait, du lundi au dimanche.\r\nsemaine = %d\r\n", semaine.lundi);
     for (i = 0; i < 3; i++) { char a[160]; a[0] = 0; WideCharToMultiByte(CP_UTF8, 0, semaine.nom[i], -1, a, 159, NULL, NULL); n += sprintf(t + n, "%s | ", a); for (j = 0; j < 7; j++) t[n++] = semaine.fait[i][j] ? 'x' : '.'; t[n++] = '\r'; t[n++] = '\n'; }
     chemin(ch, L"%ls\\semaine.txt", dossier); h = CreateFileW(ch, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { WriteFile(h, t, n, &e, NULL); CloseHandle(h); } dater_semaine();

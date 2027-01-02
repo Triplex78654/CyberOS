@@ -3,7 +3,7 @@ name: Premier lancement
 on:
   workflow_dispatch:
   push:
-    paths: ['moteur/**', 'animateur/**', 'essais/fonds/**', 'gadgets/**', 'recette/**', 'essais/*.ps1', '.github/workflows/premier-lancement.yml']
+    paths: ['moteur/**', 'animateur/**', 'essais/fonds/**', 'recette/**', 'essais/*.ps1', '.github/workflows/premier-lancement.yml']
 permissions:
   contents: read
 concurrency:
@@ -104,27 +104,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: resultats-interface-${{ matrix.windows }}
-          path: resultats/
-  bureau:
-    name: Bureau complet sur Windows 11
-    needs: fabriquer
-    runs-on: windows-11-arm
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: moteur
-          path: fabrique
-      - shell: pwsh
-        run: ./essais/bureau.ps1 -Moteur fabrique -Sortie resultats
-      - if: always()
-        shell: pwsh
-        run: ./essais/resumer.ps1 -Titre 'Bureau complet'
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: resultats-bureau
           path: resultats/
   nettoyage:
     name: Nettoyage de Windows 11

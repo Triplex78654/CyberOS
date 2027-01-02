@@ -16,6 +16,7 @@
      .jpg animé    la même chose, sortie de l'outil « Animer une image » (dossier animateur) : l'animation est rangée dans le fichier
 
    cyberos_fond.exe --barre --gadgets     avec la barre en bas des écrans et les gadgets (voir barre.c et gadgets.c ; d'habitude, c'est le menu qui les met)
+   cyberos_fond.exe --image a.png         n'affiche rien : dessine l'écran dans une image, avec tes vraies applis, puis se ferme (--ecran 2 : le deuxième)
    cyberos_fond.exe --arret               ferme celui qui tourne */
 #ifndef UNICODE
 #define UNICODE
@@ -112,7 +113,7 @@ static int nb_scenes, nb_ecrans, ips = 15, ips_video = 30, films_connus, sommeil
 static wchar_t choix[MAX_ECRANS][32];
 static HWND fen_base, fen_hote, fen_essai;
 static UINT msg_barre;
-static int agrandie, ecran_essai = 1;
+static int agrandie, ecran_essai = 1; static wchar_t sortie_image[MAX_PATH];
 static ID3D11Device *app;
 static ID3D11DeviceContext *ctx;
 static ID3D11VertexShader *vs_plein;
@@ -137,7 +138,7 @@ static void journal(const wchar_t *f, ...) {
     va_start(a, f); k = _vsnwprintf(t, 690, f, a); va_end(a);
     if (k < 0) k = 690;
     t[k] = L'\r'; t[k + 1] = L'\n'; t[k + 2] = 0;
-    chemin(ch, L"%ls\\journal.txt", dossier);
+    chemin(ch, sortie_image[0] ? L"%ls\\journal_image.txt" : L"%ls\\journal.txt", dossier);
     h = CreateFileW(ch, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, debut ? CREATE_ALWAYS : OPEN_ALWAYS, 0, NULL); debut = 0;
     if (h == INVALID_HANDLE_VALUE) return;
     SetFilePointer(h, 0, NULL, FILE_END);
@@ -668,6 +669,22 @@ static void chrono_debut(int i) { D3D11_QUERY_DESC q = { D3D11_QUERY_TIMESTAMP_D
 static void chrono_fin(int i) { Chrono *c = &chronos[i]; if (c->occupe) { ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)c->b); ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)c->d); c->occupe = 2; } }
 static void chrono_lire(int i) { Chrono *c = &chronos[i]; D3D11_QUERY_DATA_TIMESTAMP_DISJOINT d; UINT64 a, b; if (c->occupe != 2) return; if (ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)c->d, &d, sizeof d, 0) == S_OK && ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)c->a, &a, 8, 0) == S_OK && ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)c->b, &b, 8, 0) == S_OK) { if (!d.Disjoint && d.Frequency) { gpu_ms += 1000.0 * (double)(b - a) / (double)d.Frequency; gpu_n++; } c->occupe = 0; } }
 static double cpu_s(void) { FILETIME a, b, k, u; ULARGE_INTEGER x, y; GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u); x.LowPart = k.dwLowDateTime; x.HighPart = k.dwHighDateTime; y.LowPart = u.dwLowDateTime; y.HighPart = u.dwHighDateTime; return (double)(x.QuadPart + y.QuadPart) / 1e7; }
+/* --image : ce que le moteur vient de dessiner, enregistré en PNG. Rien n'est copié de l'écran lui-même */
+static int enregistrer_image(const Ecran *e) {
+    ID3D11Texture2D *t = NULL, *c = NULL; D3D11_TEXTURE2D_DESC d; D3D11_MAPPED_SUBRESOURCE m; IWICStream *f = NULL; IWICBitmapEncoder *n = NULL; IWICBitmapFrameEncode *i = NULL; IWICBitmap *b = NULL; IWICFormatConverter *k = NULL; int ok = 0;
+    if (FAILED(IDXGISwapChain1_GetBuffer(e->chaine, 0, &IID_ID3D11Texture2D, (void **)&t))) return 0;
+    ID3D11Texture2D_GetDesc(t, &d); d.Usage = D3D11_USAGE_STAGING; d.BindFlags = d.MiscFlags = 0; d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    if (SUCCEEDED(ID3D11Device_CreateTexture2D(app, &d, NULL, &c))) {
+        ID3D11DeviceContext_CopyResource(ctx, (ID3D11Resource *)c, (ID3D11Resource *)t);
+        if (SUCCEEDED(ID3D11DeviceContext_Map(ctx, (ID3D11Resource *)c, 0, D3D11_MAP_READ, 0, &m))) {
+            ok = SUCCEEDED(IWICImagingFactory_CreateBitmapFromMemory(wic, d.Width, d.Height, &GUID_WICPixelFormat32bppBGR, m.RowPitch, m.RowPitch * d.Height, m.pData, &b)) && SUCCEEDED(IWICImagingFactory_CreateFormatConverter(wic, &k)) && SUCCEEDED(IWICFormatConverter_Initialize(k, (IWICBitmapSource *)b, &GUID_WICPixelFormat24bppBGR, WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom)) &&
+                SUCCEEDED(IWICImagingFactory_CreateStream(wic, &f)) && SUCCEEDED(IWICStream_InitializeFromFilename(f, sortie_image, GENERIC_WRITE)) && SUCCEEDED(IWICImagingFactory_CreateEncoder(wic, &GUID_ContainerFormatPng, NULL, &n)) && SUCCEEDED(IWICBitmapEncoder_Initialize(n, (IStream *)f, WICBitmapEncoderNoCache)) &&
+                SUCCEEDED(IWICBitmapEncoder_CreateNewFrame(n, &i, NULL)) && SUCCEEDED(IWICBitmapFrameEncode_Initialize(i, NULL)) && SUCCEEDED(IWICBitmapFrameEncode_WriteSource(i, (IWICBitmapSource *)k, NULL)) && SUCCEEDED(IWICBitmapFrameEncode_Commit(i)) && SUCCEEDED(IWICBitmapEncoder_Commit(n));
+            ID3D11DeviceContext_Unmap(ctx, (ID3D11Resource *)c, 0);
+        }
+    }
+    LIBERER(i); LIBERER(n); LIBERER(f); LIBERER(k); LIBERER(b); LIBERER(c); LIBERER(t); journal(ok ? L"Image enregistrée : %ls" : L"Image impossible à enregistrer : %ls", sortie_image); return ok;
+}
 static void ecrire_mesures(double duree, int images, double cpu) {
     wchar_t ch[MAX_PATH]; char t[1500], carte[400] = ""; int n = 0, i; HANDLE h; DWORD e; PROCESS_MEMORY_COUNTERS_EX m = { 0 }; IDXGIDevice *x = NULL; IDXGIAdapter *a = NULL; DXGI_ADAPTER_DESC d; double g = gpu_n ? gpu_ms / gpu_n : 0;
     memset(&d, 0, sizeof d); ID3D11Device_QueryInterface(app, &IID_IDXGIDevice, (void **)&x); if (x) { IDXGIDevice_GetAdapter(x, &a); if (a) IDXGIAdapter_GetDesc(a, &d); } LIBERER(a); LIBERER(x);
@@ -686,7 +703,7 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
     { typedef BOOL (WINAPI *F)(HANDLE); F f = (F)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"); if (f) f((HANDLE)DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
     lire_reglages();
     for (i = 1; i < n; i++) {
-        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--barre")) barre = barre_essai = 1; else if (!wcscmp(a[i], L"--gadgets")) gadgets = 1; else if (!wcscmp(a[i], L"--exemple")) gadgets = exemple = 1; else if (!wcscmp(a[i], L"--taille") && i + 1 < n) a_la_taille(_wtoi(a[++i])); else if (!wcscmp(a[i], L"--garde") && i + 1 < n) garde = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--agrandie")) agrandie = 1; else if (!wcscmp(a[i], L"--pleine")) agrandie = 2; else if (!wcscmp(a[i], L"--ecran") && i + 1 < n) ecran_essai = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--eco")) eco = 1;
+        if (!wcscmp(a[i], L"--arret")) arret = 1; else if (!wcscmp(a[i], L"--barre")) barre = barre_essai = 1; else if (!wcscmp(a[i], L"--gadgets")) gadgets = 1; else if (!wcscmp(a[i], L"--image") && i + 1 < n) { GetFullPathNameW(a[++i], MAX_PATH, sortie_image, NULL); mode_fenetre = barre = gadgets = barre_essai = 1; agrandie = 2; } else if (!wcscmp(a[i], L"--exemple")) gadgets = exemple = 1; else if (!wcscmp(a[i], L"--taille") && i + 1 < n) a_la_taille(_wtoi(a[++i])); else if (!wcscmp(a[i], L"--garde") && i + 1 < n) garde = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--fenetre")) mode_fenetre = 1; else if (!wcscmp(a[i], L"--agrandie")) agrandie = 1; else if (!wcscmp(a[i], L"--pleine")) agrandie = 2; else if (!wcscmp(a[i], L"--ecran") && i + 1 < n) ecran_essai = _wtoi(a[++i]); else if (!wcscmp(a[i], L"--eco")) eco = 1;
         /* jamais « ++i » dans max() ou min() : ce sont des macros, qui l'évalueraient deux fois */
         else if (!wcscmp(a[i], L"--essai") && i + 1 < n) { int v = _wtoi(a[++i]); essai = v < 2 ? 2 : v; }
         else if (!wcscmp(a[i], L"--ips") && i + 1 < n) { int v = _wtoi(a[++i]); if (v >= 5 && v <= 60) ips = v; }
@@ -703,10 +720,10 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
     memset(&c, 0, sizeof c); c.lpfnWndProc = fenetre; c.hInstance = in; c.lpszClassName = NOM; c.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); RegisterClassW(&c); c.lpszClassName = L"CYBEROS Fond base"; RegisterClassW(&c);
     msg_barre = RegisterWindowMessageW(L"TaskbarCreated"); fen_base = CreateWindowExW(WS_EX_TOOLWINDOW, L"CYBEROS Fond base", NOM, WS_POPUP, 0, 0, 0, 0, NULL, NULL, in, NULL);
     if (mode_fenetre) {
-        int x = 0, y = 0, k = 1;      /* l'écran principal est le premier, comme dans le menu */
+        int x = 0, y = 0, k = 1, lx = GetSystemMetrics(SM_CXSCREEN), hy = GetSystemMetrics(SM_CYSCREEN);      /* l'écran principal est le premier, comme dans le menu */
         EnumDisplayMonitors(NULL, NULL, ajouter_ecran, 0);
-        for (i = 0; i < nb_ecrans; i++) if (ecrans[i].principal ? ecran_essai == 1 : ecran_essai == ++k) { x = ecrans[i].r.left; y = ecrans[i].r.top; }
-        fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", (agrandie == 2 ? WS_POPUP : WS_OVERLAPPEDWINDOW) | WS_VISIBLE | WS_CLIPCHILDREN, agrandie == 2 ? x : x + 40, agrandie == 2 ? y : y + 40, agrandie == 2 ? GetSystemMetrics(SM_CXSCREEN) : 1296, agrandie == 2 ? GetSystemMetrics(SM_CYSCREEN) : 759, NULL, NULL, in, NULL); if (agrandie == 1) ShowWindow(fen_essai, SW_SHOWMAXIMIZED);
+        for (i = 0; i < nb_ecrans; i++) if (ecrans[i].principal ? ecran_essai == 1 : ecran_essai == ++k) { x = ecrans[i].r.left; y = ecrans[i].r.top; lx = ecrans[i].r.right - x; hy = ecrans[i].r.bottom - y; }
+        fen_essai = CreateWindowExW(0, NOM, L"CYBEROS Fond (essai)", (agrandie == 2 ? WS_POPUP : WS_OVERLAPPEDWINDOW) | (sortie_image[0] ? 0 : WS_VISIBLE) | WS_CLIPCHILDREN, agrandie == 2 ? x : x + 40, agrandie == 2 ? y : y + 40, agrandie == 2 ? lx : 1296, agrandie == 2 ? hy : 759, NULL, NULL, in, NULL); if (agrandie == 1) ShowWindow(fen_essai, SW_SHOWMAXIMIZED);
     }
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (!ouvrir_carte() || !placer()) { journal(L"Impossible de démarrer, je me ferme"); retirer(); fermer_carte(); return 3; }
@@ -757,6 +774,7 @@ int WINAPI wWinMain(HINSTANCE in, HINSTANCE av, PWSTR cmd, int mont) {
                 peindre_interface(e, t, peindre);
             }
             if (k >= 0) chrono_fin(k);
+            if (sortie_image[0] && horloge() - debut > 5 && nb_ecrans && ecrans[0].montrer) { code = enregistrer_image(&ecrans[0]) ? 0 : 4; break; }
             for (i = 0; i < nb_ecrans; i++) if (ecrans[i].montrer) { IDXGISwapChain1_Present(ecrans[i].chaine, vus ? 0 : 1, 0); vus++; }
             peindre = a_voir = 0; images += !!vus; tour++;
             suivante = t + 1; for (i = 0; i < nb_ecrans; i++) if (!ecrans[i].cache && ecrans[i].du < suivante) suivante = ecrans[i].du;

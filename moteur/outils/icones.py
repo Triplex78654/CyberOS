@@ -3,8 +3,8 @@
 import pathlib,re,subprocess,sys
 S=pathlib.Path(sys.argv[1])/'assets/fill'; D=pathlib.Path(sys.argv[2]) if len(sys.argv)>2 else pathlib.Path(__file__).resolve().parents[1]/'icones'; D.mkdir(exist_ok=True,parents=True)
 L={'Bureau':('desktop-fill','#8FE0EE','#2597B4','#fff',270),'Explorateur':('folder-simple-fill','#FFCF6B','#F39A1E','#fff',262),'Navigateur':('compass-fill','#63C3FF','#1E6FEB','#fff',300),'Réglages':('gear-six-fill','#98A2B6','#4A5266','#fff',292),'Boutique':('handbag-fill','#4BDDB4','#0E9C7B','#fff',262),
-   'Jeux':('game-controller-fill','#B09BFF','#6B49EA','#fff',286),'Messages':('chat-circle-dots-fill','#FF9BBB','#E8467E','#fff',284),'Musique':('music-notes-fill','#FF9C7A','#EE4F38','#fff',262),'Invite de commandes':('','#2A2E38','#12141A','#fff',0)}
-if 'exemples' not in sys.argv: L={n:v for n,v in L.items() if n in('Bureau','Explorateur','Réglages','Invite de commandes')}
+   'Jeux':('game-controller-fill','#B09BFF','#6B49EA','#fff',286),'Messages':('chat-circle-dots-fill','#FF9BBB','#E8467E','#fff',284),'Musique':('music-notes-fill','#FF9C7A','#EE4F38','#fff',262),'cmd':('','#2A2E38','#12141A','#fff',0)}
+if 'exemples' not in sys.argv: L={n:v for n,v in L.items() if n in('Bureau','Explorateur','Réglages','cmd')}
 for n,(g,a,b,c,t) in L.items():
     if g: d=re.search(r'<path d="([^"]+)"',(S/(g+'.svg')).read_text()).group(1); k=t/256; o=(512-t)/2; f=f'<g transform="translate({o} {o}) scale({k})" filter="url(#o)"><path d="{d}" fill="{c}"/></g>'
     else: f='<g fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"><path d="M158 176l82 80-82 80"/><path d="M270 346h92"/></g>'

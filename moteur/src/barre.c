@@ -66,11 +66,14 @@ static void resoudre(Tuile *t) {
     t->exe[0] = t->aumid[0] = 0;
     if (!_wcsicmp(c, L"navigateur")) { if (FAILED(AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, L"https", L"open", t->exe, &n))) t->exe[0] = 0; }
     else if (commence(c, L"ms-settings:")) wcscpy(t->aumid, REGLAGES);
-    else if (commence(c, L"shell:AppsFolder\\")) copier(t->aumid, c + 17, 140);
+    else if (commence(c, L"shell:AppsFolder\\")) {   /* une appli du Store, ou un programme que Windows connaît par son identifiant : il dit alors où est le programme */
+        static const PROPERTYKEY CIBLE_PK = { { 0xB9B4B3FC, 0x2B51, 0x4A42, { 0xB5, 0xD8, 0x32, 0x41, 0x46, 0xAF, 0xCF, 0x25 } }, 2 }; IShellItem2 *x = NULL; wchar_t *e = NULL;
+        copier(t->aumid, c + 17, 140); if (SUCCEEDED(SHCreateItemFromParsingName(c, NULL, &IID_IShellItem2, (void **)&x))) { if (SUCCEEDED(IShellItem2_GetString(x, &CIBLE_PK, &e)) && e) { if (finit(e, L".exe")) copier(t->exe, e, MAX_PATH); CoTaskMemFree(e); } LIBERER(x); }
+    }
     else if (finit(c, L".lnk")) lire_raccourci(t);
     else if (!_wcsicmp(c, L"explorer.exe")) { wcscpy(t->aumid, EXPLORATEUR); GetWindowsDirectoryW(t->exe, MAX_PATH - 20); wcscat(t->exe, L"\\explorer.exe"); }
     else if (finit(c, L".exe")) copier(t->exe, c, MAX_PATH);
-    if (!t->nom[0] && t->exe[0]) { n = 79; if (FAILED(AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME, t->exe, NULL, t->nom, &n))) t->nom[0] = 0; }
+    if (!t->nom[0] && t->exe[0]) { n = 79; if (FAILED(AssocQueryStringW(ASSOCF_INIT_BYEXENAME, ASSOCSTR_FRIENDLYAPPNAME, t->exe, NULL, t->nom, &n))) t->nom[0] = 0; }
     if (!t->nom[0] && !_wcsicmp(c, L"navigateur")) wcscpy(t->nom, L"Navigateur");
     if (!t->nom[0]) { wchar_t *p; copier(t->nom, fichier_de(c), 80); if ((p = wcsrchr(t->nom, L'.'))) *p = 0; }
 }
@@ -110,10 +113,33 @@ static int epingler(const wchar_t *nom, const wchar_t *cible) {      /* 0 si ell
     wcscpy(t->exe, e.exe); wcscpy(t->aumid, e.aumid); t->epingle = 1; return 1;
 }
 static int existe_au_magasin(const wchar_t *aumid) { wchar_t ch[200]; IShellItem *x = NULL; int ok; _snwprintf(ch, 199, L"shell:AppsFolder\\%ls", aumid); ch[199] = 0; ok = SUCCEEDED(SHCreateItemFromParsingName(ch, NULL, &IID_IShellItem, (void **)&x)); LIBERER(x); return ok; }
+/* les applis épinglées dans la barre de Windows, dans leur ordre. Windows les garde dans le registre comme une suite de raccourcis : on les lit, on n'y écrit jamais */
+static int lire_epingles(void) {
+    static const BYTE S[20] = { 0x4C, 0, 0, 0, 1, 0x14, 2, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46 }; static const wchar_t APPLIS[] = L"::{4234d49b-0245-4df3-b780-3893943456e1}\\"; HKEY k; DWORD n = 0, i; BYTE *d = NULL; int nb = 0;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Taskband", 0, KEY_READ, &k)) return 0;
+    if (!RegQueryValueExW(k, L"FavoritesResolve", NULL, NULL, NULL, &n) && n > 80 && n < 4u << 20 && (d = HeapAlloc(GetProcessHeap(), 0, n)) && !RegQueryValueExW(k, L"FavoritesResolve", NULL, NULL, d, &n))
+        for (i = 0; i + 76 < n; i++) {
+            IStream *s = NULL; IShellLinkW *l = NULL; IPersistStream *p = NULL; PIDLIST_ABSOLUTE id = NULL; IShellItem *x = NULL; wchar_t *nom = NULL, *ch = NULL, c[MAX_PATH]; if (memcmp(d + i, S, 20)) continue;
+            if ((s = SHCreateMemStream(d + i, n - i)) && SUCCEEDED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&l)) && SUCCEEDED(IShellLinkW_QueryInterface(l, &IID_IPersistStream, (void **)&p)) && SUCCEEDED(IPersistStream_Load(p, s)) &&
+                SUCCEEDED(IShellLinkW_GetIDList(l, &id)) && id && SUCCEEDED(SHCreateItemFromIDList(id, &IID_IShellItem, (void **)&x)) && SUCCEEDED(IShellItem_GetDisplayName(x, SIGDN_DESKTOPABSOLUTEPARSING, &ch)) && ch) {
+                if (FAILED(IShellItem_GetDisplayName(x, SIGDN_NORMALDISPLAY, &nom))) nom = NULL;
+                if (commence(ch, APPLIS)) { _snwprintf(c, MAX_PATH - 1, L"shell:AppsFolder\\%ls", ch + wcslen(APPLIS)); c[MAX_PATH - 1] = 0; } else if (wcschr(ch, L'!') && !wcschr(ch, L'\\')) { _snwprintf(c, MAX_PATH - 1, L"shell:AppsFolder\\%ls", ch); c[MAX_PATH - 1] = 0; } else copier(c, ch, MAX_PATH);
+                if (sortie_image[0]) journal(L"   épinglé dans Windows : %ls | %ls", nom ? nom : L"", c);
+                if (nom && finit(nom, L".lnk")) nom[wcslen(nom) - 4] = 0;
+                epingler(nom, c); nb++;
+            }
+            if (nom) CoTaskMemFree(nom);
+            if (ch) CoTaskMemFree(ch);
+            if (id) CoTaskMemFree(id);
+            LIBERER(x); LIBERER(p); LIBERER(l); LIBERER(s); i += 75;
+        }
+    if (d) HeapFree(GetProcessHeap(), 0, d);
+    RegCloseKey(k); return nb;
+}
 static void liste_de_depart(void) {                /* l'explorateur, le navigateur, les réglages, puis ce qui est déjà épinglé dans la barre de Windows */
     wchar_t ch[MAX_PATH]; WIN32_FIND_DATAW d; HANDLE h; int i;
     epingler(L"Bureau", L"bureau"); epingler(L"Explorateur", L"explorer.exe"); epingler(L"", L"navigateur"); epingler(L"Réglages", L"ms-settings:");
-    if (existe_au_magasin(MAGASIN)) epingler(L"Microsoft Store", L"shell:AppsFolder\\" MAGASIN);
+    if (!lire_epingles() && existe_au_magasin(MAGASIN)) epingler(L"Microsoft Store", L"shell:AppsFolder\\" MAGASIN);
     if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_APPDATA, NULL, 0, ch)) && wcslen(ch) < 150) {
         wchar_t f[MAX_PATH]; wcscat(ch, L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar"); chemin(f, L"%ls\\*.lnk", ch); h = FindFirstFileW(f, &d);
         if (h != INVALID_HANDLE_VALUE) { do { wchar_t n[MAX_PATH]; copier(n, d.cFileName, 80); if (wcsrchr(n, L'.')) *wcsrchr(n, L'.') = 0; chemin(f, L"%ls\\%ls", ch, d.cFileName); epingler(n, f); } while (FindNextFileW(h, &d)); FindClose(h); }
@@ -186,7 +212,7 @@ static ID2D1Bitmap1 *icone_nette(const unsigned char *p, int l, int h, int cote)
     IWICBitmap *b = NULL; IWICBitmapClipper *c = NULL; IWICBitmapScaler *s = NULL; ID2D1Bitmap1 *r = NULL; unsigned char *d; int x, y, x0 = l, y0 = h, x1 = -1, y1 = -1, plein = 0, t, tl, th; WICRect z;
     for (y = 0; y < h; y++) for (x = 0; x < l; x++) { int a = p[(y * l + x) * 4 + 3]; if (a > 24) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); } plein += a > 200; }
     if (x1 < x0) return NULL;
-    z.X = x0; z.Y = y0; z.Width = x1 - x0 + 1; z.Height = y1 - y0 + 1; t = plein > .9 * z.Width * z.Height ? (int)(cote * .93f + .5f) : cote; tl = max(1, z.Width >= z.Height ? t : t * z.Width / z.Height); th = max(1, z.Width >= z.Height ? t * z.Height / z.Width : t);
+    z.X = x0; z.Y = y0; z.Width = x1 - x0 + 1; z.Height = y1 - y0 + 1; t = (int)(cote * (1 - .09 * max(0, min(1, ((double)plein / (z.Width * (double)z.Height) - .79) / .17))) + .5); tl = max(1, z.Width >= z.Height ? t : t * z.Width / z.Height); th = max(1, z.Width >= z.Height ? t * z.Height / z.Width : t);
     if (!(d = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size_t)cote * cote * 4))) return NULL;
     if (SUCCEEDED(IWICImagingFactory_CreateBitmapFromMemory(wic, l, h, &GUID_WICPixelFormat32bppPBGRA, l * 4, l * h * 4, (BYTE *)p, &b)) && SUCCEEDED(IWICImagingFactory_CreateBitmapClipper(wic, &c)) && SUCCEEDED(IWICBitmapClipper_Initialize(c, (IWICBitmapSource *)b, &z)) &&
         SUCCEEDED(IWICImagingFactory_CreateBitmapScaler(wic, &s)) && SUCCEEDED(IWICBitmapScaler_Initialize(s, (IWICBitmapSource *)c, tl, th, WICBitmapInterpolationModeFant)) && SUCCEEDED(IWICBitmapScaler_CopyPixels(s, NULL, cote * 4, cote * cote * 4 - ((cote - th) / 2 * cote + (cote - tl) / 2) * 4, d + ((cote - th) / 2 * cote + (cote - tl) / 2) * 4))) r = bitmap(d, cote, cote);
@@ -217,7 +243,9 @@ static ID2D1Bitmap1 *icone_windows(const wchar_t *source, const wchar_t *exe, in
 static ID2D1Bitmap1 *charger_icone(const Tuile *t, int cote) {      /* « icones\nom.png » remplace l'icône d'une appli, pour personnaliser la barre */
     wchar_t ch[MAX_PATH], n[80], c[200]; const wchar_t *s = t->cible; unsigned char *p; int i, l, h; ID2D1Bitmap1 *r = NULL;
     for (i = 0; t->nom[i] && i < 79; i++) n[i] = wcschr(L"\\/:*?\"<>|", t->nom[i]) ? L' ' : t->nom[i];
-    n[i] = 0; chemin(ch, L"%ls\\icones\\%ls.png", dossier, n); if (GetFileAttributesW(ch) != INVALID_FILE_ATTRIBUTES && (p = pixels_fichier(ch, &l, &h))) { r = icone_nette(p, l, h, cote); HeapFree(GetProcessHeap(), 0, p); }
+    n[i] = 0; chemin(ch, L"%ls\\icones\\%ls.png", dossier, n);
+    if (GetFileAttributesW(ch) == INVALID_FILE_ATTRIBUTES && t->exe[0]) { copier(n, fichier_de(t->exe), 80); if (finit(n, L".exe")) n[wcslen(n) - 4] = 0; chemin(ch, L"%ls\\icones\\%ls.png", dossier, n); }      /* ou le nom du programme : cmd.png */
+    if (GetFileAttributesW(ch) != INVALID_FILE_ATTRIBUTES && (p = pixels_fichier(ch, &l, &h))) { r = icone_nette(p, l, h, cote); HeapFree(GetProcessHeap(), 0, p); }
     if (r) return r;
     if (!_wcsicmp(s, L"navigateur") || !_wcsicmp(s, L"explorer.exe")) s = t->exe; else if (commence(s, L"ms-settings:")) { _snwprintf(c, 199, L"shell:AppsFolder\\%ls", REGLAGES); c[199] = 0; s = c; } else if (!_wcsicmp(s, L"bureau")) s = L"shell:Desktop";
     return icone_windows(s, t->exe, cote);
@@ -443,7 +471,7 @@ static void ouvrir_barres(void) {
     HINSTANCE in = GetModuleHandleW(NULL); static int pret; int i;
     if (!barre || !app || !ouvrir_gpu_barre()) return;
     if (!pret) { WNDCLASSW c; pret = 1; memset(&c, 0, sizeof c); c.lpfnWndProc = fen_barre; c.hInstance = in; c.lpszClassName = L"CYBEROS Barre"; c.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); c.hbrBackground = GetStockObject(BLACK_BRUSH); RegisterClassW(&c); msg_coque = RegisterWindowMessageW(L"SHELLHOOK"); lire_liste(); }
-    inventaire(); minute = -1; if (!mode_fenetre) voir_reseau();
+    inventaire(); minute = -1; if (!mode_fenetre || sortie_image[0]) voir_reseau();
     for (i = 0; i < nb_ecrans; i++) {
         Barre *b = &barres[i]; memset(b, 0, sizeof *b); b->survol = b->appui = -1; b->m = ecrans[i].r; nb_barres = i + 1; b->k = mode_fenetre ? lumieres[i].k : lumieres[i].u;
         if (!mode_fenetre) {
@@ -458,6 +486,7 @@ static void ouvrir_barres(void) {
     }
     if (!mode_fenetre) { RegisterShellHookWindow(fen_base); poster_garde(); barre_windows(0); for (i = 0; i < nb_barres; i++) reserver(&barres[i], 1); }
     peindre = 1; journal(L"Barre en place sur %d écran(s), %d éléments", nb_barres, nb_tuiles);
+    if (sortie_image[0]) for (i = 0; i < nb_tuiles; i++) if (tuiles[i].genre == G_APPLI) journal(L"   %ls | %ls | %ls | %ls | %d", tuiles[i].nom, tuiles[i].cible, tuiles[i].exe, tuiles[i].aumid, tuiles[i].nb);
 }
 static HMONITOR ecran_plein(void) {                /* l'écran qu'un jeu ou un film occupe en entier */
     HWND f = GetForegroundWindow(); return plein_ecran() ? MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST) : NULL;

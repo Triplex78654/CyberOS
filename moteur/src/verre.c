@@ -31,7 +31,7 @@ static int ouvrir_verre(void) {
 static void mesurer_ecran(Ecran *e) {
     typedef HRESULT (WINAPI *F)(HMONITOR, int, UINT *, UINT *); static F lu; static int cherche; Lumiere *u = &lumieres[e - ecrans]; float w = (float)(e->r.right - e->r.left), h = (float)(e->r.bottom - e->r.top), d = 1; UINT x = 96, y = 96;
     if (!cherche) { HMODULE m = LoadLibraryExW(L"shcore.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32); cherche = 1; if (m) lu = (F)(void *)GetProcAddress(m, "GetDpiForMonitor"); }
-    if (!mode_fenetre && lu && SUCCEEDED(lu(MonitorFromRect(&e->r, MONITOR_DEFAULTTONEAREST), 0, &x, &y))) d = x / 96.f;
+    if (lu && SUCCEEDED(lu(mode_fenetre ? MonitorFromWindow(fen_essai, MONITOR_DEFAULTTONEAREST) : MonitorFromRect(&e->r, MONITOR_DEFAULTTONEAREST), 0, &x, &y))) d = x / 96.f;
     u->u = d * max(1, min(1.25f, h / d / 960)) * taille_interface / 100; u->l = w / u->u; u->h = h / u->u; u->k = e->l / u->l;
 }
 static void etat(ID3D11RenderTargetView *cible, float x, float y, float l, float h, ID3D11PixelShader *ps, ID3D11Buffer **c, int mele) {
