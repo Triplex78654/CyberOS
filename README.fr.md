@@ -167,6 +167,21 @@ Mesuré le 1er janvier 2027 sur un PC de tous les jours : Radeon RX 6750 XT, Ryz
 
 Pour mesurer le tien, lance `mesurer.ps1`, à côté du moteur. Il ne règle rien.
 
+**Derrière les icônes, sur les deux écrans à la fois,** avec une vidéo sur chacun : 35,5 W, contre 32,1 W sans le moteur. Avec un programme en plein écran, le moteur prend 0 % du processeur et du moteur 3D.
+
+### La barre et les gadgets
+
+Mesuré le 2 janvier 2027 sur le même PC, dans une fenêtre, sans puis avec, en alternance.
+
+| Fond | Sans | Avec la barre et les gadgets | Dessin d'une image | Mémoire en plus |
+|---|---|---|---|---|
+| Écran 1080p, vidéo | 36,1 W | 36,1 W | 0,25 ms, puis 0,41 ms | 34 Mo |
+| Écran 1080p, fond dessiné | 34,0 W | 34,0 W | 0,21 ms, puis 0,43 ms | 27 Mo |
+| Écran 4K, vidéo | 36,4 W | 37,0 W | 0,96 ms, puis 1,46 ms | 47 Mo |
+
+- Moyennes de 2 ou 3 essais de 8 secondes. Le bureau seul variait de 32,3 à 33,3 W ce soir-là : un demi-watt reste dans cette marge.
+- **Pas encore mesuré :** la barre et les gadgets à la place de la barre de Windows, sur un PC de tous les jours.
+
 ### La maquette, dans un navigateur
 
 Fond animé seul. Conditions : Radeon RX 6750 XT, 2560 × 1440, 15 images par seconde, mesure au minuteur de la carte graphique, carte au repos.
@@ -176,7 +191,7 @@ Fond animé seul. Conditions : Radeon RX 6750 XT, 2560 × 1440, 15 images par se
 | Avant optimisation | 1,24 %, 1,56 %, 2,18 % |
 | Après optimisation | 0,64 %, 0,75 %, 0,81 % |
 
-Le coût du verre et des gadgets n'a **pas été mesuré**.
+Le coût du verre et des gadgets de la maquette n'a **pas été mesuré**.
 
 ## Ce que le projet ne fait pas
 
@@ -197,8 +212,7 @@ Tu peux écrire en français ou en anglais. Les règles et les détails sont dan
 1. Essayer le moteur, la barre et les gadgets sur d'autres PC : cartes NVIDIA et Intel, autres écrans.
 2. Ajouter des gadgets : notes, jeux, projets GitHub, machines virtuelles.
 3. Essayer le nettoyage sur l'édition Famille de Windows 11 : il a été mesuré sur l'édition Entreprise.
-4. Mesurer le coût du verre et des gadgets.
-5. Traduire l'interface en anglais.
+4. Traduire l'interface en anglais.
 
 ## Crédits et licence
 

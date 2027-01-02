@@ -167,6 +167,21 @@ Measured on 1 January 2027 on a PC in daily use: Radeon RX 6750 XT, Ryzen 7 5800
 
 To measure yours, run `mesurer.ps1`, next to the engine. It changes no setting.
 
+**Behind the icons, on both screens at once,** with a video on each: 35.5 W, against 32.1 W without the engine. With a program in full screen, the engine uses 0 % of the processor and of the 3D engine.
+
+### The bar and the widgets
+
+Measured on 2 January 2027 on the same PC, in a window, with and without them in turn.
+
+| Wallpaper | Without | With the bar and the widgets | Drawing one frame | Extra memory |
+|---|---|---|---|---|
+| 1080p screen, video | 36.1 W | 36.1 W | 0.25 ms, then 0.41 ms | 34 MB |
+| 1080p screen, drawn | 34.0 W | 34.0 W | 0.21 ms, then 0.43 ms | 27 MB |
+| 4K screen, video | 36.4 W | 37.0 W | 0.96 ms, then 1.46 ms | 47 MB |
+
+- Averages of 2 or 3 tests of 8 seconds. The desktop alone varied from 32.3 to 33.3 W that evening, so half a watt is within the noise.
+- **Not measured yet:** the bar and the widgets in place of the Windows taskbar, on a PC in daily use.
+
 ### The mockup, in a browser
 
 Animated wallpaper only. Conditions: Radeon RX 6750 XT, 2560 × 1440, 15 frames per second, measured with the graphics card timer, card otherwise idle.
@@ -176,7 +191,7 @@ Animated wallpaper only. Conditions: Radeon RX 6750 XT, 2560 × 1440, 15 frames 
 | Before optimisation | 1.24 %, 1.56 %, 2.18 % |
 | After optimisation | 0.64 %, 0.75 %, 0.81 % |
 
-The cost of the glass and of the widgets has **not been measured**.
+The cost of the glass and of the widgets of the mockup has **not been measured**.
 
 ## What it does not do
 
@@ -197,8 +212,7 @@ You can write in English or French. Rules and details are in [CONTRIBUTING.md](C
 1. Try the engine, the bar and the widgets on other PCs: NVIDIA and Intel cards, other screens.
 2. Add widgets: notes, games, GitHub projects, virtual machines.
 3. Try the cleanup on the Home edition of Windows 11: it was measured on Enterprise.
-4. Measure the cost of the glass and the widgets.
-5. Translate the interface into English.
+4. Translate the interface into English.
 
 ## Credits and licence
 
