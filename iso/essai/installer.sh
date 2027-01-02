@@ -26,7 +26,7 @@ while kill -0 "$(cat "$d/pid")" 2>/dev/null; do
   # le micrologiciel annonce chaque démarrage : vingt d'affilée sans une seule de nos lignes, c'est une boucle
   [ "$(grep -c 'starting Boot.*Windows Boot Manager' "$serie")" -gt 20 ] && ! grep -q '^===' "$serie" && { echo "BOUCLE DE DÉMARRAGE après $m min : $(voir)"; kill "$(cat "$d/pid")"; etat failure "boucle de démarrage"; exit 3; }
   signe=$(grep -c '^===' "$serie")   # le micrologiciel écrit aussi sur le port série : seules nos lignes comptent
-  [ "$s" -lt 10 ] && { if [ "$signe" = 0 ]; then e=$(voir); echo "--- $m min, à l'écran : $e"; else e=$(tail -1 "$serie" | tr -d '\r'); fi; etat pending "$m min : $e"; }
+  [ "$s" -lt 10 ] && { if [ "$signe" = 0 ]; then e=$(voir); echo "--- $m min, à l'écran : $e"; echo "    travail de la machine virtuelle : $(ps -o cputimes= -p "$(cat "$d/pid")" | tr -d ' ') s de processeur, disque $(du -m "$d/disque.qcow2" | cut -f1) Mo"; else e=$(tail -1 "$serie" | tr -d '\r'); fi; etat pending "$m min : $e"; }
   [ "$signe" = 0 ] && [ "$m" -ge 30 ] && { echo "AUCUN SIGNE DE WINDOWS APRÈS $m MIN : $(voir)"; kill "$(cat "$d/pid")"; etat failure "aucun signe de Windows après $m min"; exit 3; }
   [ "$m" -ge "$limite" ] && { echo "TROP LONG, arrêt après $m min : $(voir)"; break; }
 done

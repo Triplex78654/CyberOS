@@ -38,7 +38,7 @@ Double-click `iso/CyberOS.cmd`: a menu opens (in French for now).
 
 - **Microsoft's files are not modified.** The ISO gains an answer file and a settings folder, nothing else.
 - **Two levels.** "CyberOS" removes nothing useful. "Maximum" also replaces Windows search with the CyberOS one, and drops printing, the file index and phone links.
-- **Protections stay on**: TPM, Secure Boot, Defender, firewall, SmartScreen, User Account Control, updates. So do the [Store, Xbox, Game Bar, Photos and winget](iso/installation/recette.json).
+- **Protections stay on**: TPM, Secure Boot, Defender, firewall, SmartScreen, User Account Control, updates. So do the [Store, Xbox, Game Bar, Photos and winget](iso/installation/recette.json). Only Smart App Control stays off: according to [Microsoft](https://support.microsoft.com/en-us/windows/smart-app-control-overview-285ea03d-fa88-4d56-882e-6698afdb7003), it does not turn on when optional diagnostic data is off. If it were on, it would also block game mode and the search, which are not signed.
 - **Your ISO contains Windows: keep it to yourself.** This repository only holds the builder. You need a Windows 11 licence, or the 90-day [evaluation version](https://www.microsoft.com/en-us/evalcenter/download-windows-11-enterprise) to try it.
 
 | At rest | Original Windows | CyberOS | CyberOS maximum |

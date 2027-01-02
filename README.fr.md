@@ -38,7 +38,7 @@ Double-clique sur `iso/CyberOS.cmd` : un menu s'ouvre.
 
 - **Les fichiers de Microsoft ne sont pas modifiés.** L'ISO gagne un fichier de réponses et un dossier de réglages, c'est tout.
 - **Deux niveaux.** « CyberOS » n'enlève rien d'utile. « Maximum » remplace aussi la recherche de Windows par celle de CyberOS, et retire l'impression, l'index des fichiers et les liens avec le téléphone.
-- **Les protections restent** : TPM, démarrage sécurisé, Defender, pare-feu, SmartScreen, contrôle de compte, mises à jour. Le [Store, Xbox, Game Bar, Photos et winget](iso/installation/recette.json) aussi.
+- **Les protections restent** : TPM, démarrage sécurisé, Defender, pare-feu, SmartScreen, contrôle de compte, mises à jour. Le [Store, Xbox, Game Bar, Photos et winget](iso/installation/recette.json) aussi. Une seule reste éteinte, le Contrôle intelligent des applications : d'après [Microsoft](https://support.microsoft.com/fr-fr/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions), il ne s'active pas quand les données facultatives sont coupées. Actif, il bloquerait aussi le mode jeu et la recherche, qui ne sont pas signés.
 - **Ton ISO contient Windows : garde-la pour toi.** Ce dépôt ne contient que la fabrique. Il te faut une licence de Windows 11, ou la [version d'évaluation](https://www.microsoft.com/fr-fr/evalcenter/download-windows-11-enterprise) de 90 jours pour essayer.
 
 | Au repos | Windows d'origine | CyberOS | CyberOS maximum |

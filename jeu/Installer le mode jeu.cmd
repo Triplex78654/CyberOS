@@ -4,8 +4,15 @@ setlocal
 set "D=%LOCALAPPDATA%\CyberOS\programmes"
 if exist "%D%\cyberos_jeu.exe" "%D%\cyberos_jeu.exe" --arret
 mkdir "%D%" 2>nul
-copy /y "%~dp0cyberos_jeu.exe" "%D%\" >nul || goto rate
-if exist "%~dp0cyberos_lanceur.exe" copy /y "%~dp0cyberos_lanceur.exe" "%D%\" >nul
+rem L'ancien programme peut rester verrouille un instant apres son arret : dix essais, une seconde entre deux
+set N=0
+:copie
+copy /y "%~dp0cyberos_*.exe" "%D%\" >nul 2>nul && goto copiee
+set /a N+=1
+if %N% geq 10 goto rate
+ping -n 2 127.0.0.1 >nul
+goto copie
+:copiee
 if not exist "%LOCALAPPDATA%\CyberOS\jeu.txt" if exist "%~dp0jeu.txt" copy "%~dp0jeu.txt" "%LOCALAPPDATA%\CyberOS\jeu.txt" >nul
 rem Enleve la marque "venu du web" de ces deux copies, sinon Windows demanderait une confirmation a chaque session
 powershell.exe -NoProfile -Command "Get-ChildItem -LiteralPath $env:D -Filter cyberos_*.exe | Unblock-File" >nul 2>nul
