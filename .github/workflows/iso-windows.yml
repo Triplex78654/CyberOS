@@ -3,7 +3,7 @@ name: ISO sous Windows
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/fabriquer.ps1', 'iso/autounattend.xml', 'iso/essai/verifier_iso.ps1', '.github/workflows/iso-windows.yml']
+    paths: ['iso/fabriquer.ps1', 'iso/autounattend.xml', 'iso/essai/verifier_iso.ps1', 'iso/outils/ecrire_iso.ps1', '.github/workflows/iso-windows.yml']
 permissions:
   contents: read
 concurrency:
@@ -22,6 +22,12 @@ jobs:
           Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name) : $([math]::Round($_.Free / 1GB)) Go libres" }
           "hyperviseur présent : $((Get-CimInstance Win32_ComputerSystem).HypervisorPresent), virtualisation visible : $((Get-CimInstance Win32_Processor | Select-Object -First 1).VirtualizationFirmwareEnabled)"
           Get-WindowsFeature Hyper-V, Hyper-V-PowerShell -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) : $($_.InstallState)" }; "vmms : $((Get-Service vmms -ErrorAction SilentlyContinue).Status)"
+      - name: Essai rapide de l'écriture
+        shell: powershell
+        run: |
+          $d = 'D:\petit'; New-Item -ItemType Directory -Force "$d\boot", "$d\efi", 'D:\plus\$OEM$\$1' | Out-Null; $r = New-Object Random 1; foreach ($q in @(@('boot\a.com', 4096), @('efi\b.bin', 1474560), @('gros.bin', 30000000))) { $b = New-Object byte[] $q[1]; $r.NextBytes($b); [IO.File]::WriteAllBytes("$d\$($q[0])", $b) }; Set-Content 'D:\plus\$OEM$\$1\é.txt' 'essai'
+          . .\iso\outils\ecrire_iso.ps1; Ecrire-Iso -Dossiers "$d\", 'D:\plus\' -AmorceBios "$d\boot\a.com" -AmorceUefi "$d\efi\b.bin" -Sortie D:\petit.iso -Nom PETIT
+          $m = Mount-DiskImage D:\petit.iso -PassThru; $l = ($m | Get-Volume).DriveLetter; Get-ChildItem "${l}:\" -Recurse -File -Force | ForEach-Object { "$($_.FullName) $($_.Length)" }; if ((Get-FileHash "${l}:\gros.bin").Hash -ne (Get-FileHash "$d\gros.bin").Hash) { throw 'contenu différent' }; Dismount-DiskImage D:\petit.iso | Out-Null
       - name: Télécharger l'ISO officielle chez Microsoft
         shell: bash
         run: ./iso/essai/iso_officielle.sh /d/officielle.iso

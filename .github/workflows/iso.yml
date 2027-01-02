@@ -26,6 +26,7 @@ jobs:
         run: |
           $n = 0; Get-ChildItem iso -Recurse -Filter *.ps1 | ForEach-Object { $e = $null; [void][Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e); foreach ($x in $e) { $n++; "$($_.Name) ligne $($x.Extent.StartLineNumber) : $($x.Message)" } }; if ($n) { exit 1 }; 'scripts lisibles'
       - name: Faire de la place, installer la machine virtuelle
+        timeout-minutes: 15
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/lib/google-cloud-sdk /opt/az
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm

@@ -49,22 +49,8 @@ Write-Host '1. Contrôle de l''ISO officielle'; $image = Mount-DiskImage $Iso -P
   if (-not $CLAVIERS[$Langue]) { throw "Langue pas encore prévue : $Langue" }; Write-Host "   ISO officielle, signée Microsoft, langue $Langue"
   Write-Host "2. Ajout de CyberOS, niveau $Niveau"; $t = Join-Path ([IO.Path]::GetTempPath()) "cyberos_$([guid]::NewGuid().ToString('N'))"; Ajouts $t
   Write-Host '3. Écriture de l''ISO (quelques minutes)'
-  if (-not ('EcrireIso' -as [type])) { Add-Type -TypeDefinition @'
-using System; using System.IO; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
-public static class EcrireIso {
-  [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateStreamOnFileEx(string f, uint mode, uint attr, bool creer, IStream modele, out IStream s);
-  public static IStream Lire(string f) { IStream s; SHCreateStreamOnFileEx(f, 0x40, 0, false, null, out s); return s; }   // lecture, sans verrou
-  public static void Vers(object flux, string sortie, int bloc, long blocs, Action<int> avance) {
-    var s = (IStream)flux; long total = bloc * blocs, fait = 0; var b = new byte[4 << 20]; IntPtr n = Marshal.AllocHGlobal(8); int dernier = -1;
-    try { using (var o = new FileStream(sortie, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20)) while (fait < total) { s.Read(b, (int)Math.Min(b.Length, total - fait), n); int lu = Marshal.ReadInt32(n); if (lu == 0) throw new IOException("ISO incomplète"); o.Write(b, 0, lu); fait += lu; int p = (int)(fait * 100 / total); if (p != dernier) { dernier = p; if (avance != null) avance(p); } } }
-    finally { Marshal.FreeHGlobal(n); }
-  }
-}
-'@ }
-  $fs = New-Object -ComObject IMAPI2FS.MsftFileSystemImage; $fs.FileSystemsToCreate = 4; $fs.UDFRevision = 0x102; $fs.FreeMediaBlocks = 0; $fs.VolumeName = 'CYBEROS'
-  $boot = foreach ($q in @(@('boot\etfsboot.com', 0), @('efi\microsoft\boot\efisys.bin', 0xEF))) { $o = New-Object -ComObject IMAPI2FS.BootOptions; $o.AssignBootImage([EcrireIso]::Lire((Join-Path $l $q[0]))); $o.PlatformId = $q[1]; $o.Emulation = 0; $o.Manufacturer = 'Microsoft'; $o }
-  $fs.BootImageOptionsArray = [object[]]$boot; $fs.Root.AddTree($l, $false); $fs.Root.AddTree("$t\", $false)
-  $res = $fs.CreateResultImage(); [EcrireIso]::Vers($res.ImageStream, $Sortie, $res.BlockSize, $res.TotalBlocks, [Action[int]] { param($p) Write-Progress -Activity 'Écriture de CyberOS' -Status "$p %" -PercentComplete $p })
+  . (Join-Path $ici 'outils\ecrire_iso.ps1')
+  Ecrire-Iso -Dossiers $l, "$t\" -AmorceBios (Join-Path $l 'boot\etfsboot.com') -AmorceUefi (Join-Path $l 'efi\microsoft\boot\efisys.bin') -Sortie $Sortie -Nom 'CYBEROS'
   Remove-Item $t -Recurse -Force
 } finally { Dismount-DiskImage $Iso | Out-Null }
 Write-Host "Prêt : $Sortie ($([math]::Round((Get-Item $Sortie).Length / 1GB, 2)) Go). Pour toi seulement : cette ISO contient Windows."
