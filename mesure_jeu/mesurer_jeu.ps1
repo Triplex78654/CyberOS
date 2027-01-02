@@ -7,8 +7,8 @@
    -Simple : seulement le rythme des images, sans la carte graphique ni l'écran (pour une machine virtuelle)
 
    Fais au moins trois mesures de chaque : deux mesures du même réglage ne donnent jamais le même chiffre, et c'est cet écart qui dit si un gain est vrai. #>
-[CmdletBinding()] param([string]$Quoi, [int]$Secondes = 60, [string]$Touche = 'F10', [switch]$Maintenant, [switch]$Simple, [switch]$Tableau, [string]$Dossier = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CYBEROS\mesures_jeux'), [string]$PresentMon = (Join-Path $PSScriptRoot 'PresentMon.exe'))
-$ErrorActionPreference = 'Stop'; $POINT = [Globalization.CultureInfo]::InvariantCulture; $liste = Join-Path $Dossier 'mesures.csv'; New-Item -ItemType Directory -Force $Dossier | Out-Null
+[CmdletBinding()] param([string]$Quoi, [int]$Secondes = 60, [string]$Touche = 'F10', [switch]$Maintenant, [switch]$Simple, [switch]$Tableau, [string]$Dossier = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CYBEROS\mesures_jeux'), [string]$PresentMon)
+$ErrorActionPreference = 'Stop'; if (-not $PresentMon) { $PresentMon = Join-Path $PSScriptRoot 'PresentMon.exe' }; $POINT = [Globalization.CultureInfo]::InvariantCulture; $liste = Join-Path $Dossier 'mesures.csv'; New-Item -ItemType Directory -Force $Dossier | Out-Null
 $VERSION = '2.6.1'; $ADRESSE = "https://github.com/GameTechDev/PresentMon/releases/download/v$VERSION/PresentMon-$VERSION-x64.exe"; $EMPREINTE = '809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a'
 function Nombre($x) { $d = 0.0; if ([double]::TryParse([string]$x, [Globalization.NumberStyles]::Float, $POINT, [ref]$d)) { $d } else { [double]::NaN } }
 function Moyenne($l) { ($l | Measure-Object -Average).Average }

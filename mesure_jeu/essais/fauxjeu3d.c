@@ -14,7 +14,7 @@ int wmain(int argc, wchar_t **argv) {
   double ips = argc > 1 ? _wtof(argv[1]) : 120, duree = argc > 2 ? _wtof(argv[2]) : 20; int lente = argc > 3 ? _wtoi(argv[3]) : 0;
   WNDCLASSW c = { .lpfnWndProc = DefWindowProcW, .hInstance = GetModuleHandleW(NULL), .lpszClassName = L"FAUXJEU3D" }; RegisterClassW(&c);
   HWND w = CreateWindowExW(0, c.lpszClassName, L"Faux jeu 3D", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 60, 60, 800, 480, NULL, NULL, c.hInstance, NULL); keybd_event(0, 0, 0, 0); SetForegroundWindow(w);
-  DXGI_SWAP_CHAIN_DESC d = { .BufferDesc = { .Format = DXGI_FORMAT_R8G8B8A8_UNORM }, .SampleDesc = { 1, 0 }, .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, .BufferCount = 2, .OutputWindow = w, .Windowed = TRUE, .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD };
+  DXGI_SWAP_CHAIN_DESC d = { .BufferDesc = { .Format = DXGI_FORMAT_R8G8B8A8_UNORM }, .SampleDesc = { 1, 0 }, .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, .BufferCount = 1, .OutputWindow = w, .Windowed = TRUE, .SwapEffect = DXGI_SWAP_EFFECT_DISCARD }   /* copie : ce mode n'attend jamais l'écran, le rythme est donc exactement celui demandé */;
   ID3D11Device *dev; ID3D11DeviceContext *ctx; IDXGISwapChain *sc; HRESULT h = E_FAIL; D3D_DRIVER_TYPE t[] = { D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP };
   for (int i = 0; i < 2 && FAILED(h); i++)
     h = D3D11CreateDeviceAndSwapChain(NULL, t[i], NULL, 0, NULL, 0, D3D11_SDK_VERSION, &d, &sc, &dev, NULL, &ctx);
