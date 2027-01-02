@@ -1,0 +1,25 @@
+name: Essai de Prism
+on:
+  push:
+    branches: [essai-prism]
+permissions:
+  contents: read
+jobs:
+  prism:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Origine du fichier
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $u = 'https://github.com/FortoGraphy/prism-download-manager/releases/download/v1.4.6/Prism_1.4.6_x64-setup.exe'; Invoke-WebRequest $u -OutFile setup.exe
+          "empreinte : $((Get-FileHash setup.exe).Hash.ToLower())"; "signature Windows : $((Get-AuthenticodeSignature setup.exe).Status)"
+          gh attestation verify setup.exe -R FortoGraphy/prism-download-manager --signer-workflow FortoGraphy/prism-download-manager/.github/workflows/release.yml --source-ref refs/tags/v1.4.6; "origine : code $LASTEXITCODE"
+          $m = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"; & $m -SignatureUpdate | Select-Object -Last 2; & $m -Scan -ScanType 3 -File (Resolve-Path setup.exe).Path -DisableRemediation | Select-Object -Last 4; "antivirus : code $LASTEXITCODE"
+          exit 0
+      - name: Installation et mesures
+        shell: pwsh
+        run: ./outil/essai_prism.ps1
